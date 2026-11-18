@@ -1,0 +1,13 @@
+## Firmware for the Fruitfly FC
+This is a firmware for the FruitflyFC https://github.com/chedinhtrung/FruitflyFC.
+
+A previous flight-tested Arduino-based flight controller of mine was the FlightControllerNanoV2 (on github). 
+This one will implement much of the same control algorithms, but more bare metal and not relying on Arduino, in order to make the timing constraints tight and enable direct HW control. Also I just want to get really good at low level firmware.
+
+### Dev environment
+- STM32CubeMX for configuring hardware and toolchain
+- VSCode editor
+- CMake & ninja build system
+
+
+
