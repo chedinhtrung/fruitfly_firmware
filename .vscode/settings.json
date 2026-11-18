@@ -1,0 +1,9 @@
+{
+    "clangd.arguments": [
+        "--compile-commands-dir=build/Debug",
+        "--query-driver=/usr/bin/arm-none-eabi-*"
+    ],
+    "cmake.preferredGenerators": [
+        "Ninja"
+    ],
+}
