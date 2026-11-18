@@ -9,5 +9,10 @@ This one will implement much of the same control algorithms, but more bare metal
 - VSCode editor
 - CMake & ninja build system
 
-
+### How to build 
+```
+cmake -S . -B build -G Ninja \
+  -DCMAKE_BUILD_TYPE=Debug \
+  -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+```
 
