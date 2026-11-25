@@ -69,8 +69,6 @@ void Error_Handler(void);
 #define BatSense_GPIO_Port GPIOC
 #define IMU_CS_Pin GPIO_PIN_1
 #define IMU_CS_GPIO_Port GPIOB
-#define IMU_INT_Pin GPIO_PIN_10
-#define IMU_INT_GPIO_Port GPIOB
 #define LED2_Pin GPIO_PIN_13
 #define LED2_GPIO_Port GPIOB
 #define LED1_Pin GPIO_PIN_15

@@ -14,6 +14,9 @@ Includes:
 #include <stdint.h>
 #include <cmath>
 
+#define RAD_PER_DEG 0.0174533f
+#define DEG_PER_RAD 57.295779f
+
 struct Quaternion;
 
 struct EulerAngle {
