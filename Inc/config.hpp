@@ -2,7 +2,7 @@
 #define CONFIG
 
 #define DEBUG 1
-#include "datastructs.hpp"
+#include "fc_math.hpp"
 
 // Configurations 
 
@@ -22,8 +22,6 @@ constexpr Vec3 GRAVITY_EARTH {0, 0, 9.81};
 
 constexpr float G_EARTH_MPS2 = 9.81f;
 
-#define RAD_PER_DEG 0.0174533f
-#define DEG_PER_RAD 57.295779f
 #define MW_BETA 0.08f
 
 

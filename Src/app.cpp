@@ -1,10 +1,16 @@
 #include "main.h"
 #include "app.h"
 #include "config.hpp"
-#include "datastructs.hpp"
-#include "drivers/motors.h"
+#include "motors.hpp"
+#include "imu.hpp"
+#include "icm42688.hpp"
+#include "shared_types.hpp"
 
 void app(void) {
+
+    ICM42688 imu_driver;
+    ImuDevice imu(imu_driver);
+    
     while(1){
         
     }
