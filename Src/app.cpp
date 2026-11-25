@@ -10,6 +10,7 @@ void app(void) {
 
     ICM42688 imu_driver;
     ImuDevice imu(imu_driver);
+    Motors motors;
     
     while(1){
         
