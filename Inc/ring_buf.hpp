@@ -7,10 +7,16 @@
 template <typename T, uint32_t BUFSIZE> class RingBuffer {
 private:
   T buf[BUFSIZE];
+
+  /// head and tail of ring buf must be guarded with atomic 
+  /// to prevent compiler reordering
   std::atomic<uint32_t> head{0}, tail{0};
   static_assert(std::atomic<uint32_t>::is_always_lock_free);
 
   volatile uint32_t drop = 0;
+
+  /// slot has gone to DMA, it is writing, but head did not advance yet
+  volatile bool pending = false;
 
 public:
   inline bool read(T &out) {
@@ -32,6 +38,25 @@ public:
     buf[h] = instance;
     head.store((h + 1) % BUFSIZE);
     return true;
+  }
+
+  /// DMA calls this to get a buffer to write into
+  inline T* getSlot(){
+    uint32_t h = head.load();
+    if ((h+1)%BUFSIZE == tail.load()) {
+      drop = drop+1;
+      return nullptr;
+    }
+    pending = true;
+    return buf + h;
+  }
+  /// DMA advances head with this. DO NOT call manually 
+  /// or you risk undefined behavior
+  inline bool commitSlot(){
+    if (!pending){return false;}
+    pending = false;
+    uint32_t h = head.load();
+    head.store((h + 1) % BUFSIZE);
   }
 };
 

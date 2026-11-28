@@ -2,31 +2,28 @@
 #define I428P
 
 #include "abstract_imu_driver.hpp"
-#include "main.h"
 #include "shared_types.hpp"
-#include "stm32f4xx_hal_spi.h"
-#include "stm32f4xx_hal_tim.h"
 #include <cstdint>
 #include "ring_buf.hpp"
 
 #define IMU_RINGBUF_SIZE 10 // readings
 
-extern SPI_HandleTypeDef hspi1;
-extern TIM_HandleTypeDef htim2;
-
 class ICM42688 : public ImuDriver {
 public:
-  ICM42688();
+  ICM42688(Icm42688Hw hw);
   bool read(RawImuData &out) override;
   bool ready = 0;
-  RingBuffer<RawImuData, IMU_RINGBUF_SIZE> bug;
+  RingBuffer<RawImuData, IMU_RINGBUF_SIZE> buf;
 
 protected:
   // bool hwsetup() override;
+  bool config();
   bool write_register(uint8_t reg, uint8_t *bytes, size_t len);
   bool read_register(uint8_t reg, uint8_t *out, size_t len);
   bool select_bank(uint8_t bank);
   bool modify_register(uint8_t reg, uint8_t mask, uint8_t value);
+
+  Icm42688Hw hw_;
 
   // Register addresses from datasheet
   static constexpr uint8_t WHO_AM_I = 0x75;
