@@ -19,9 +19,16 @@ struct Vec3i16 {
 };
 
 struct RawImuData {
+    uint8_t pad[3];
+    uint8_t junk;
     Vec3i16 accel; 
     Vec3i16 gyro;
-    int32_t timestamp;
+    uint32_t timestamp;
 };
+
+static_assert(sizeof(Vec3i16) == 6);
+static_assert(offsetof(RawImuData, accel) == offsetof(RawImuData, junk) + 1);
+static_assert(offsetof(RawImuData, gyro)  == offsetof(RawImuData, accel) + 6);
+static_assert(sizeof(RawImuData) == 20);
 
 #endif

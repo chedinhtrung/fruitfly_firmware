@@ -1,6 +1,7 @@
 #include "icm42688.hpp"
 #include "abstract_imu_driver.hpp"
 #include "main.h"
+#include "shared_types.hpp"
 #include "stm32f4xx_hal_gpio.h"
 #include "stm32f4xx_hal_spi.h"
 #include <cstdint>
@@ -17,48 +18,85 @@ ICM42688::ICM42688(Icm42688Hw hw) {
     return;
   }
 
-  if (!config()){ready = 0; return;};
+  if (!config()) {
+    ready = 0;
+    return;
+  };
 
+  uint8_t v;
+  read_register(PWR_MGMT0, &v, 1);
+  if ((v & 0x0F) != 0x0F) {
+    ready = 0;
+    return;
+  }
+
+  select_bank(0);
   // start Tim2 ch3 used as IMU interrupt
   HAL_TIM_IC_Start_IT(hw.tim, TIM_CHANNEL_3);
   ready = true;
 }
 
-bool ICM42688::config(){
+bool ICM42688::config() {
   // basic configs
   // turn on gyro and accel
 
-  bool ok = false;
-  ok |= modify_register(PWR_MGMT0, 0x3F, 0b00001111);
+  bool ok = true;
+  ok &= modify_register(PWR_MGMT0, 0x3F, 0b00001111);
   HAL_Delay(1); // datasheet requires 200us of no reading and writing
 
   // gyro config
-  ok |= modify_register(GYRO_CFG0, 0xEF, 0b01100110);
+  ok &= modify_register(GYRO_CFG0, 0xEF, 0b01100110);
   lsb_per_dps = 131.0f;
 
   // accel config
-  ok |= modify_register(ACCEL_CFG0, 0xEF, 0b01000110);
+  ok &= modify_register(ACCEL_CFG0, 0xEF, 0b01000110);
   lsb_per_g = 8192.0f;
 
   // gyro DLPF order config
-  ok |= modify_register(GYRO_CFG1, 0b11101100, 0b10000100);
+  ok &= modify_register(GYRO_CFG1, 0b11101100, 0b10000100);
 
   // accel DLPF order config
-  ok |= modify_register(ACCEL_CFG1, 0b00011000, 0b00001000);
+  ok &= modify_register(ACCEL_CFG1, 0b00011000, 0b00001000);
 
   // accel & gyro bandwidth
-  ok |= modify_register(GYRO_ACCEL_CFG0, 0xFF, 0x62);
+  ok &= modify_register(GYRO_ACCEL_CFG0, 0xFF, 0x62);
 
   // imu side interrupt config
 
   // INT_CONFIG: use int2 pulsed, pushpull, active hi
-  ok |= modify_register(INT_CFG, 0x38, 0b00011000);
+  ok &= modify_register(INT_CFG, 0x38, 0b00011000);
 
   // INT_ASYNC_RESET must be cleared for INT1 to work
-  ok |= modify_register(INT_CFG1, 0x10, 0x00);
+  ok &= modify_register(INT_CFG1, 0x10, 0x00);
 
   // route data ready to int 2
-  ok |= modify_register(INT_SRC3, 0x08, 0x08);
+  ok &= modify_register(INT_SRC3, 0x08, 0x08);
+
+  // DEBUG: readback of INT2 config
+  {
+    uint8_t v;
+    read_register(INT_CFG, &v, 1);
+    if ((v & 0x38) != 0x18)
+      return false; // INT2 pulsed, push-pull, active high
+
+    read_register(INT_CFG1, &v, 1);
+    if (v & 0x10)
+      return false; // INT_ASYNC_RESET cleared
+
+    read_register(INT_SRC3, &v, 1);
+    if (!(v & 0x08))
+      return false; // data ready routed to INT2
+
+    HAL_Delay(2);               // let a sample land
+    read_register(0x2D, &v, 1); // INT_STATUS
+    if (!(v & 0x08))
+      return false; // DATA_RDY_INT set
+  }
+
+  // since the f405 is little endian, config the icm to be little endian
+  // this doesn't matter if we use CPU to read bytes and parse, but
+  // DMA is just a dumb copier
+  modify_register(INTF_CFG0, 0x10, 0x00);
 
   HAL_Delay(5);
   return ok;
@@ -106,4 +144,51 @@ bool ICM42688::modify_register(uint8_t reg, uint8_t mask, uint8_t value) {
     return false;
   v = (v & ~mask) | (value & mask);
   return write_register(reg, &v, 1);
+}
+
+/// called by HAL_TIM_IC_CaptureCallback
+bool ICM42688::handle_drdy(uint32_t timestamp) {
+
+  // if the previous transfer did not finish, drop the sample
+  // otherwise the timestamp will overwrite the past one
+  if (hw_.spi->State != HAL_SPI_STATE_READY) {
+    buf.drop++;
+    return false;
+  }
+
+  RawImuData *slot = buf.getSlot();
+  if (slot == nullptr) {
+    return false;
+  }
+
+  // timestamp from TIM2
+  slot->timestamp = timestamp;
+
+  // setup DMA transfer
+  uint8_t start = IMU_DATA_START | 0x80;
+  memset(&slot->junk, 0, 2 * sizeof(Vec3i16) + 1);
+  slot->junk = start;
+  HAL_GPIO_WritePin(hw_.cs_port, hw_.cs_pin, GPIO_PIN_RESET);
+
+  auto ok = HAL_SPI_TransmitReceive_DMA(hw_.spi, &slot->junk, &slot->junk,
+                                        2 * sizeof(Vec3i16) + 1);
+
+  /// if DMA fails, cleanup
+  if (ok != HAL_OK) {
+    HAL_GPIO_WritePin(hw_.cs_port, hw_.cs_pin, GPIO_PIN_SET);
+    buf.cancelSlot();
+  }
+  return ok == HAL_OK;
+}
+
+/// called by HAL_SPI_TxRxCpltCallback
+void ICM42688::handle_spi_done() {
+  HAL_GPIO_WritePin(hw_.cs_port, hw_.cs_pin, GPIO_PIN_SET);
+  buf.commitSlot(); // advance buffer head
+}
+
+/// called by HAL_SPI_ErrorCallback
+void ICM42688::handle_spi_error() {
+  HAL_GPIO_WritePin(hw_.cs_port, hw_.cs_pin, GPIO_PIN_SET);
+  buf.cancelSlot();
 }

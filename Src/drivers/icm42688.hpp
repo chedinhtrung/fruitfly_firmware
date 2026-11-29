@@ -6,7 +6,7 @@
 #include <cstdint>
 #include "ring_buf.hpp"
 
-#define IMU_RINGBUF_SIZE 10 // readings
+#define IMU_RINGBUF_SIZE 16 // readings
 
 class ICM42688 : public ImuDriver {
 public:
@@ -14,6 +14,16 @@ public:
   bool read(RawImuData &out) override;
   bool ready = 0;
   RingBuffer<RawImuData, IMU_RINGBUF_SIZE> buf;
+
+  /// callback when INT fires
+  /// sets up DMA to receive IMU data
+  bool handle_drdy(uint32_t timestamp);
+
+  /// callback for DMA-done interrupt
+  void handle_spi_done();
+
+  /// callback when SPI errors
+  void handle_spi_error();
 
 protected:
   // bool hwsetup() override;
@@ -33,13 +43,14 @@ protected:
   static constexpr uint8_t PWR_MGMT0 = 0x4e;
   static constexpr uint8_t GYRO_CFG0 = 0x4F;
   static constexpr uint8_t ACCEL_CFG0 = 0x50;
-  static const uint8_t GYRO_CFG1 = 0x51;
-  static const uint8_t GYRO_ACCEL_CFG0 = 0x52;
-  static const uint8_t ACCEL_CFG1 = 0x53;
-  static const uint8_t INT_CFG = 0x14;
-  static const uint8_t INT_CFG0 = 0x63;
-  static const uint8_t INT_CFG1 = 0x64;
-  static const uint8_t INT_SRC3 = 0x68;
+  static constexpr uint8_t GYRO_CFG1 = 0x51;
+  static constexpr uint8_t GYRO_ACCEL_CFG0 = 0x52;
+  static constexpr uint8_t ACCEL_CFG1 = 0x53;
+  static constexpr uint8_t INT_CFG = 0x14;
+  static constexpr uint8_t INT_CFG0 = 0x63;
+  static constexpr uint8_t INT_CFG1 = 0x64;
+  static constexpr uint8_t INT_SRC3 = 0x68;
+  static constexpr uint8_t INTF_CFG0 = 0x4C;
 };
 
 #endif
