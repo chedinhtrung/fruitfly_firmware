@@ -7,7 +7,7 @@
 #include <cstdint>
 #include <cstring>
 
-ICM42688::ICM42688(Icm42688Hw hw) {
+ICM42688::ICM42688(ImuSpiHw hw) {
   hw_ = hw;
   select_bank(0);
   // WHO AM I

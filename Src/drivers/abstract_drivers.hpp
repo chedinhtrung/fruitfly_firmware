@@ -13,7 +13,7 @@
 /// ImuDevice class
 
 /// hardware of the imu interface, dictated by CubeMX
-struct Icm42688Hw {
+struct ImuSpiHw {
   SPI_HandleTypeDef *spi;
   GPIO_TypeDef      *cs_port;
   uint16_t           cs_pin;
@@ -29,6 +29,33 @@ public:
   virtual void empty_buf(){}; 
   float lsb_per_dps = -1;
   float lsb_per_g = -1;
+};
+
+class ReceiverDriver {
+public:
+    virtual ~ReceiverDriver() = default;
+    virtual bool read(PPMCommand &cmd) = 0;
+    virtual bool read(RPICommand &cmd) = 0;
+    virtual bool write() { return false; }
+};
+
+class BarometerDriver {
+public:
+    virtual ~BarometerDriver() = default;
+    virtual bool setup() = 0;
+    virtual void kick() = 0;
+    virtual bool read(BaroData &data) = 0;
+    virtual bool write() { return false; }
+};
+
+class OpticalFlowDriver {
+public:
+    virtual ~OpticalFlowDriver() = default;
+    virtual bool setup() = 0;
+    virtual bool parse() = 0;
+    virtual bool has_bytes() = 0;
+    virtual bool read(MTF02Data &data) = 0;
+    virtual bool write() { return false; }
 };
 
 #endif
