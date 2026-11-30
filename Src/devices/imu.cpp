@@ -65,7 +65,7 @@ bool ImuDevice::calibrate() {
 
   for (int i = 0; i < kSamples; ++i) {
     ImuData sample{};
-    while (!read(sample)) {}
+    driver_.empty_buf();
 
     sum_gyro_dps += Vec3{sample.gyro.x, sample.gyro.y, sample.gyro.z};
     ++valid;

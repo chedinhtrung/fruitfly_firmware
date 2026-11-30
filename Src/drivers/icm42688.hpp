@@ -25,6 +25,9 @@ public:
   /// callback when SPI errors
   void handle_spi_error();
 
+  /// empties the buffer 
+  void empty_buf() override;
+
 protected:
   // bool hwsetup() override;
   bool config();

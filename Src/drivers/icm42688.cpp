@@ -146,6 +146,10 @@ bool ICM42688::modify_register(uint8_t reg, uint8_t mask, uint8_t value) {
   return write_register(reg, &v, 1);
 }
 
+void ICM42688::empty_buf(){
+  buf.empty();
+}
+
 /// called by HAL_TIM_IC_CaptureCallback
 bool ICM42688::handle_drdy(uint32_t timestamp) {
 

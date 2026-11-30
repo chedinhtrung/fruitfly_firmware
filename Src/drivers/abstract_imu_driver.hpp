@@ -26,6 +26,7 @@ public:
   virtual ~ImuDriver() = default;
   //virtual bool hwsetup() = 0;
   virtual bool read(RawImuData &out) = 0;
+  virtual void empty_buf(){}; 
   float lsb_per_dps = -1;
   float lsb_per_g = -1;
 };

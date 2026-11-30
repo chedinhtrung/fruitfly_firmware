@@ -62,8 +62,15 @@ public:
     return true;
   }
 
+  /// handed to DMA, but error happens and error IRQ calls this
   inline void cancelSlot(){
     pending = false;
+  }
+
+  /// emptying the buffer 
+  inline void empty(){
+    uint32_t h = head.load();
+    tail.store(h);
   }
 };
 
