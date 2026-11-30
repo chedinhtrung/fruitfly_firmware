@@ -67,7 +67,12 @@ public:
     pending = false;
   }
 
-  /// emptying the buffer 
+  /// number of availabe slots left in the buffer
+  inline uint32_t free_space() const {
+    return (tail.load() + BUFSIZE - head.load() - 1) % BUFSIZE;
+  }
+
+  /// emptying the buffer
   inline void empty(){
     uint32_t h = head.load();
     tail.store(h);
