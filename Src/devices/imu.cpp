@@ -56,6 +56,10 @@ bool ImuDevice::calibrate() {
   constexpr int kSamples = 1000;
   gyro_bias = {0, 0, 0};
 
+  /// empty the junk bytes at the start of the buffer
+  RawImuData junk;
+  while (!driver_.read(junk));
+
   Vec3 sum_gyro_dps{};
   int valid = 0;
 
