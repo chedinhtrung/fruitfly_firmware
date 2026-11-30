@@ -59,6 +59,7 @@ public:
     pending = false;
     uint32_t h = head.load();
     head.store((h + 1) % BUFSIZE);
+    return true;
   }
 
   inline void cancelSlot(){
