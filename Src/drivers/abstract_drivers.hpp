@@ -1,5 +1,5 @@
-#ifndef ABSTR_IMU_DRIVER
-#define ABSTR_IMU_DRIVER
+#ifndef ABSTR_DRIVER
+#define ABSTR_DRIVER
 
 #include "shared_types.hpp"
 #include <cmath>

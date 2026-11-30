@@ -1,6 +1,6 @@
 #include "app.h"
-#include "abstract_imu_driver.hpp"
 #include "config.hpp"
+#include "fc_math.hpp"
 #include "icm42688.hpp"
 #include "imu.hpp"
 #include "main.h"
@@ -9,6 +9,7 @@
 #include "stm32f4xx_hal_spi.h"
 #include "stm32f4xx_hal_tim.h"
 #include "logging/usb_print.hpp"
+#include "mathutils.hpp"
 
 extern SPI_HandleTypeDef hspi1;
 extern TIM_HandleTypeDef htim2;
@@ -30,6 +31,10 @@ void app(void) {
   static ImuDevice imu(imu_driver); // calibrate() needs the ISRs running
 
   uint32_t previous = TIM2->CNT;
+
+  EulerAngle a{0,0,0};
+  eulerToQuaternion(a);
+
   while (1) {
     ImuData data;
     bool new_data = imu.read(data);

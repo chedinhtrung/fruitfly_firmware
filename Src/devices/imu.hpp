@@ -1,7 +1,7 @@
 #ifndef IMU_H
 #define IMU_H
 
-#include "abstract_imu_driver.hpp"
+#include "abstract_drivers.hpp"
 #include "fc_math.hpp"
 #include "shared_types.hpp"
 

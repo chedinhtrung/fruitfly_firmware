@@ -1,5 +1,4 @@
 #include "imu.hpp"
-#include "abstract_imu_driver.hpp"
 #include "fc_math.hpp"
 #include "shared_types.hpp"
 #include "stm32f4xx_hal.h"
