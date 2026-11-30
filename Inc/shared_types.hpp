@@ -31,4 +31,21 @@ static_assert(offsetof(RawImuData, accel) == offsetof(RawImuData, junk) + 1);
 static_assert(offsetof(RawImuData, gyro)  == offsetof(RawImuData, accel) + 6);
 static_assert(sizeof(RawImuData) == 20);
 
+struct MTF02Payload {
+    uint32_t time_ms = 0;
+    uint32_t dist_mm = 0;
+    uint8_t strength = 0;
+    uint8_t precision = 0;
+    uint8_t dist_status = 0;
+    int16_t flow_x = 0;
+    int16_t flow_y = 0;
+    uint8_t flow_quality = 0;
+    uint8_t flow_status = 0;
+};
+
+struct MTF02Data{
+    MTF02Payload data; 
+    uint32_t timestamp;
+};
+
 #endif
