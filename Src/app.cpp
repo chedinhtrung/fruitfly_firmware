@@ -8,13 +8,13 @@
 #include "shared_types.hpp"
 #include "stm32f4xx_hal_spi.h"
 #include "stm32f4xx_hal_tim.h"
-#include "logging/usb_print.hpp"
+#include "logging/usb_serial.hpp"
 #include "mathutils.hpp"
 
 extern SPI_HandleTypeDef hspi1;
 extern TIM_HandleTypeDef htim2;
 
-const Icm42688Hw imu_hw{&hspi1, IMU_CS_GPIO_Port, IMU_CS_Pin, &htim2,
+const ImuSpiHw imu_hw{&hspi1, IMU_CS_GPIO_Port, IMU_CS_Pin, &htim2,
                         TIM_CHANNEL_3};
 
 // Set once the driver is constructed; ISRs ignore events until then.
@@ -38,8 +38,9 @@ void app(void) {
   while (1) {
     ImuData data;
     bool new_data = imu.read(data);
+    usb_serial.update(); // keep queued log output draining
     if (TIM2->CNT - previous > 50000 && new_data){
-      usb_printf("az %d mg\r\n", (int)(data.accel.z * 1000.0f));
+      usb_serial.printf("az %.3f\r\n", data.accel.z);
       previous = TIM2->CNT;
     }
   }

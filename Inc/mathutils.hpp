@@ -224,5 +224,11 @@ inline float length(const Vec3 &v)
 {
     return sqrtf(dot(v, v));
 }
+template <typename T>
+inline T constrain(const T value, const T low, const T high){
+    if (value > high){return high;}
+    if (value < low){return low;}
+    return value;
+}
 
 #endif
