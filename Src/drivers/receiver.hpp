@@ -42,6 +42,7 @@ public:
   bool data_valid = false;
   uint32_t last_timestamp;
   PPMCommand latest;
+  uint32_t ring_drops() const { return buf.drop; } // DEBUG
 
 private:
   ReceiverHw hw_;

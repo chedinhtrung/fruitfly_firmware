@@ -66,6 +66,11 @@ target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user defined symbols
 )
 
+# ESKF matrix math benefits from -O2 (unrolling/inlining) over -Os.
+# Later flags win, so this overrides the Release -Os for this file only.
+set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/Src/eskf.cpp
+    PROPERTIES COMPILE_OPTIONS "-O2")
+
 # Remove wrong libob.a library dependency when using cpp files
 list(REMOVE_ITEM CMAKE_C_IMPLICIT_LINK_LIBRARIES ob)
 

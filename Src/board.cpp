@@ -58,12 +58,15 @@ extern "C" void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t S
   }
 }
 
+volatile uint32_t radio_uart_errors = 0; // DEBUG
+
 extern "C" void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart) {
   if (flow_driver_p && huart == &huart1) {
     flow_driver_p->setup();  // reception was stopped: restart it
   }    
 
   if (radio_p && huart == &huart2) {
+    radio_uart_errors++;  // DEBUG: disarm investigation
     radio_p->setup();  // reception was stopped: restart it
   }
 }

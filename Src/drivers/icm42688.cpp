@@ -58,8 +58,9 @@ bool ICM42688::config() {
   // accel DLPF order config
   ok &= modify_register(ACCEL_CFG1, 0b00011000, 0b00001000);
 
-  // accel & gyro bandwidth
-  ok &= modify_register(GYRO_ACCEL_CFG0, 0xFF, 0x62);
+  // accel & gyro UI filter bandwidth, same as NanoV2:
+  // [7:4] accel = 6 -> ODR/20 (~50 Hz), [3:0] gyro = 5 -> ODR/16 (~62 Hz)
+  ok &= modify_register(GYRO_ACCEL_CFG0, 0xFF, 0x65);
 
   // imu side interrupt config
 
