@@ -10,6 +10,7 @@
 #define MOTOR_CCR_MIN 2625 // 125us pulse
 
 #include "main.h"
+#include "shared_types.hpp"
 
 #define FL TIM8->CCR1
 #define BR TIM8->CCR2
@@ -17,12 +18,6 @@
 #define BL TIM8->CCR4
 
 /// thrust per motor, between 0 and 1
-struct MotorThrust {
-  float fl;
-  float fr;
-  float bl;
-  float br;
-};
 
 class Motors {
 public:

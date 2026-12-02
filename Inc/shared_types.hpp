@@ -104,5 +104,11 @@ struct RPICommand
 {
 };
 
+struct MotorThrust {
+  float fl;
+  float fr;
+  float bl;
+  float br;
+};
 
 #endif

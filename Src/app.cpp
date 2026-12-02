@@ -15,6 +15,7 @@
 #include "shared_types.hpp"
 #include "stm32f4xx_hal_spi.h"
 #include "stm32f4xx_hal_tim.h"
+#include "motor_device.hpp"
 
 // Set once the driver is constructed; ISRs ignore events until then.
 ICM42688 *imu_driver_p = nullptr;
@@ -40,25 +41,19 @@ void app(void) {
 
   static ESKF eskf;
   imu.refresh();
-  while (!imu.read())
-    ;
+  while (!imu.read()){};
   eskf.setup(imu.latest.accel);
 
   // receiver
-  PPMReceiver radio(radio_hw);
+  static PPMReceiver radio(radio_hw);
   radio.setup();
   radio_p = &radio;
 
   // motors beeps after everything looks ok
-  static Motors motors;
-  motors.set_motor({0, 0, 0, 0});
+  static Motors motor_driver;
+  motor_driver.set_motor({0, 0, 0, 0});
+  static MotorDevice motors(motor_driver);
 
   while (1) {
-    if (imu.read()) {
-      eskf.propagate(imu.latest);
-    }
-    radio.read();
-    EulerAngle e = quaternionToEuler(eskf.nominal.q) * DEG_PER_RAD;
-    logging::log(radio.latest);
   }
 }
