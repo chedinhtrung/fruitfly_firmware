@@ -21,10 +21,12 @@ bool ImuDevice::read(ImuData &out) {
     };
 
     out.gyro = Vec3{
-        raw_.gyro.x / driver_.lsb_per_g,
-        raw_.gyro.y / driver_.lsb_per_g,
-        raw_.gyro.z / driver_.lsb_per_g,
+        raw_.gyro.x / driver_.lsb_per_dps,
+        raw_.gyro.y / driver_.lsb_per_dps,
+        raw_.gyro.z / driver_.lsb_per_dps,
     };
+
+    out.gyro *= RAD_PER_DEG;
 
     out.accel = remapAndSign(out.accel);
     out.gyro = remapAndSign(out.gyro);
@@ -56,25 +58,22 @@ bool ImuDevice::calibrate() {
   gyro_bias = {0, 0, 0};
 
   /// empty the junk bytes at the start of the buffer
-  RawImuData junk;
-  while (!driver_.read(junk));
+  driver_.empty_buf();
 
   Vec3 sum_gyro_dps{};
   int valid = 0;
 
   for (int i = 0; i < kSamples; ++i) {
     ImuData sample{};
-    driver_.empty_buf();
-
+    while(!read(sample));
     sum_gyro_dps += Vec3{sample.gyro.x, sample.gyro.y, sample.gyro.z};
     ++valid;
-    HAL_Delay(4);
   }
 
   if (valid == 0) {
     return false;
   }
 
-  gyro_bias = (sum_gyro_dps * (1.0f / (float)valid)) * RAD_PER_DEG;
+  gyro_bias = (sum_gyro_dps * (1.0f / (float)valid));
   return true;
 }

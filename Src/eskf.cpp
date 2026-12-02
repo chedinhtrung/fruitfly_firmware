@@ -23,9 +23,9 @@ ESKF::ESKF() {
 
   // attitude error uncertainty. NOT Euler! But for small angle and
   // initial guess, it can be.
-  P(6, 6) = sqr(5.0f * DEG_PER_RAD);  // roll
-  P(7, 7) = sqr(5.0f * DEG_PER_RAD);  // pitch
-  P(8, 8) = sqr(30.0f * DEG_PER_RAD); // yaw
+  P(6, 6) = sqr(5.0f * RAD_PER_DEG);  // roll
+  P(7, 7) = sqr(5.0f * RAD_PER_DEG);  // pitch
+  P(8, 8) = sqr(30.0f * RAD_PER_DEG); // yaw
 
   // accel bias uncertainty
   P(9, 9) = sqr(0.2f); // m/s^2

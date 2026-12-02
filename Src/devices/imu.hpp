@@ -18,15 +18,15 @@ private:
   static constexpr int IMU_MAP_X_SRC = 0;
   static constexpr int IMU_MAP_X_SIGN = 1;
   static constexpr int IMU_MAP_Y_SRC = 1;
-  static constexpr int IMU_MAP_Y_SIGN = 1;
+  static constexpr int IMU_MAP_Y_SIGN = -1;
   static constexpr int IMU_MAP_Z_SRC = 2;
-  static constexpr int IMU_MAP_Z_SIGN = 1;
+  static constexpr int IMU_MAP_Z_SIGN = -1;
   
   Vec3 gyro_bias = {0, 0, 0};
-  Vec3 accel_bias = {0, 0, 0};
+  Vec3 accel_bias = {0, 0, 0.03};
 
   ImuDriver &driver_;
-  uint32_t last_read;
+  uint32_t last_read = 0;
 
 public:
   ImuDevice(ImuDriver &driver);
