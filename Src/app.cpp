@@ -1,28 +1,29 @@
 #include "app.h"
 #include "abstract_drivers.hpp"
 #include "config.hpp"
+#include "eskf.hpp"
 #include "fc_math.hpp"
 #include "icm42688.hpp"
 #include "imu.hpp"
+#include "logging.hpp"
+#include "logging/usb_serial.hpp"
 #include "main.h"
+#include "mathutils.hpp"
 #include "motors.hpp"
 #include "mtf02.hpp"
+#include "receiver.hpp"
 #include "shared_types.hpp"
 #include "stm32f4xx_hal_spi.h"
 #include "stm32f4xx_hal_tim.h"
-#include "logging/usb_serial.hpp"
-#include "mathutils.hpp"
-#include "eskf.hpp"
-#include "receiver.hpp"
 
 // Set once the driver is constructed; ISRs ignore events until then.
-ICM42688* imu_driver_p = nullptr;
+ICM42688 *imu_driver_p = nullptr;
 extern ImuSpiHw imu_hw; // defined in board.cpp
 
-MTF02* flow_driver_p = nullptr;
+MTF02 *flow_driver_p = nullptr;
 extern OpticalFlowHw flow_hw; // defined in board.cpp
 
-PPMReceiver* radio_p;
+PPMReceiver *radio_p;
 extern ReceiverHw radio_hw;
 
 void app(void) {
@@ -39,10 +40,11 @@ void app(void) {
 
   static ESKF eskf;
   imu.refresh();
-  while(!imu.read());
+  while (!imu.read())
+    ;
   eskf.setup(imu.latest.accel);
 
-  // receiver 
+  // receiver
   PPMReceiver radio(radio_hw);
   radio.setup();
   radio_p = &radio;
@@ -52,8 +54,11 @@ void app(void) {
   motors.set_motor({0, 0, 0, 0});
 
   while (1) {
-    
+    if (imu.read()) {
+      eskf.propagate(imu.latest);
+    }
+    radio.read();
+    EulerAngle e = quaternionToEuler(eskf.nominal.q) * DEG_PER_RAD;
+    logging::log(radio.latest);
   }
 }
-
-
