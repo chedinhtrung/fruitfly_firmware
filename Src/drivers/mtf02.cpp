@@ -9,6 +9,7 @@
 MTF02::MTF02(OpticalFlowHw hw) { hw_ = hw; }
 
 bool MTF02::setup() {
+  last_ = 0;
   reset_parser();
   return HAL_UARTEx_ReceiveToIdle_DMA(hw_.huart, rx_circ_, sizeof(rx_circ_)) ==
          HAL_OK;
@@ -63,6 +64,7 @@ bool MTF02::parse_char(const uint8_t byte_in) {
       parse_step = 7;
     } else if (slot->data.len_ > kMaxPayloadLen) {
       buf.cancelSlot();
+      slot = nullptr;
       reset_parser();
     } else {
       parse_step = 6;
@@ -82,10 +84,12 @@ bool MTF02::parse_char(const uint8_t byte_in) {
       return true;
     }
     buf.cancelSlot();
+    slot = nullptr;
     reset_parser();
     return false;
   default:
     buf.cancelSlot();
+    slot = nullptr;
     reset_parser();
     break;
   }
@@ -107,7 +111,7 @@ void MTF02::reset_parser() {
   payload_cnt_ = 0;
 }
 
-/// callback for
+/// callback for UART1 DMA 
 void MTF02::handle_uart_dma_int(uint16_t pos) {
   if (pos == last_)
     return;
