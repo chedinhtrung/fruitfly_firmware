@@ -41,7 +41,7 @@ public:
   }
 
   /// DMA calls this to get a buffer to write into
-  inline T *getSlot() {
+  inline T* getSlot() {
     uint32_t h = head.load();
     if ((h + 1) % BUFSIZE == tail.load()) {
       drop = drop + 1;
