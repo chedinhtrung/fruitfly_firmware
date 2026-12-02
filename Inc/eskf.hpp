@@ -149,10 +149,3 @@ inline ErrorState unpack_error(const BLA::Matrix<15, 1> &dx)
     e.dwb = {dx(12), dx(13), dx(14)};
     return e;
 }
-
-inline uint32_t time_abs_diff_us(uint32_t a, uint32_t b)
-{
-    // compute absolute time diff in micros. Doesnt matter if it overflows
-    int32_t d = (int32_t)(a - b);
-    return d >= 0 ? (uint32_t)d : (uint32_t)(-d);
-}

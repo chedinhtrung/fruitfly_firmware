@@ -76,11 +76,11 @@ void logging::log(const MTF02Data &value, const char *label) {
 
     Serial.printf("%s t_ms=%lu dist_mm=%lu strength=%u precision=%u dstat=%u "
                   "flow_x=%d flow_y=%d flow_q=%u flow_s=%u\r\n",
-                  label, (unsigned long)value.data.time_ms,
-                  (unsigned long)value.data.dist_mm, (unsigned)value.data.strength,
-                  (unsigned)value.data.precision, (unsigned)value.data.dist_status,
-                  (int)value.data.flow_x, (int)value.data.flow_y,
-                  (unsigned)value.data.flow_quality, (unsigned)value.data.flow_status);
+                  label, (unsigned long)value.data.payload.time_ms,
+                  (unsigned long)value.data.payload.dist_mm, (unsigned)value.data.payload.dist_strength,
+                  (unsigned)value.data.payload.dist_precision, (unsigned)value.data.payload.dist_status,
+                  (int)value.data.payload.flow_x, (int)value.data.payload.flow_y,
+                  (unsigned)value.data.payload.flow_quality, (unsigned)value.data.payload.flow_status);
 }
 
 void logging::log(float value, const char *label) {

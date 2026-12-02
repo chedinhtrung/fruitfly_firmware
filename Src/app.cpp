@@ -1,10 +1,12 @@
 #include "app.h"
+#include "abstract_drivers.hpp"
 #include "config.hpp"
 #include "fc_math.hpp"
 #include "icm42688.hpp"
 #include "imu.hpp"
 #include "main.h"
 #include "motors.hpp"
+#include "mtf02.hpp"
 #include "shared_types.hpp"
 #include "stm32f4xx_hal_spi.h"
 #include "stm32f4xx_hal_tim.h"
@@ -12,8 +14,11 @@
 #include "mathutils.hpp"
 
 // Set once the driver is constructed; ISRs ignore events until then.
-static ICM42688 *imu_driver_p = nullptr;
+ICM42688* imu_driver_p = nullptr;
 extern ImuSpiHw imu_hw; // defined in board.cpp
+
+MTF02* flow_driver_p = nullptr;
+extern OpticalFlowHw flow_hw; // defined in board.cpp
 
 void app(void) {
   // Constructed here (not at file scope) so they run after HAL_Init,
@@ -24,6 +29,9 @@ void app(void) {
   static ICM42688 imu_driver(imu_hw);
   imu_driver_p = &imu_driver;
   static ImuDevice imu(imu_driver); // calibrate() needs the ISRs running
+
+  static MTF02 flow_driver(flow_hw);
+  flow_driver_p = &flow_driver;
 
   uint32_t previous = TIM2->CNT;
 

@@ -2,9 +2,9 @@
 #define I428P
 
 #include "abstract_drivers.hpp"
+#include "ring_buf.hpp"
 #include "shared_types.hpp"
 #include <cstdint>
-#include "ring_buf.hpp"
 
 #define IMU_RINGBUF_SIZE 16 // readings
 
@@ -13,7 +13,6 @@ public:
   ICM42688(ImuSpiHw hw);
   bool read(RawImuData &out) override;
   bool ready = 0;
-  RingBuffer<RawImuData, IMU_RINGBUF_SIZE> buf;
 
   /// callback when INT fires
   /// sets up DMA to receive IMU data
@@ -25,11 +24,13 @@ public:
   /// callback when SPI errors
   void handle_spi_error();
 
-  /// empties the buffer 
+  /// empties the buffer
   void empty_buf() override;
 
 protected:
   // bool hwsetup() override;
+  RingBuffer<RawImuData, IMU_RINGBUF_SIZE> buf;
+  
   bool config();
   bool write_register(uint8_t reg, uint8_t *bytes, size_t len);
   bool read_register(uint8_t reg, uint8_t *out, size_t len);

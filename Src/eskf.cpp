@@ -5,6 +5,7 @@
 #include "lpf.hpp"
 #include "mathutils.hpp"
 #include "optical_flow.hpp"
+#include "masterclock.h"
 
 ESKF::ESKF() {
   // Setting the initial state uncertainty
@@ -334,7 +335,7 @@ void ESKF::correct_flow(const MTF02Data &flowdata,
 
   // const StateBuffer *closest_buf = get_closest_buf(flowdata.timestamp);
 
-  const float rho = flowdata.data.dist_mm * 1e-3;
+  const float rho = flowdata.data.payload.dist_mm * 1e-3;
 
   Vec3WithTrust flow =
       get_raw_flow_with_trust(flowdata, closest_buf.imudata.gyro);
@@ -510,7 +511,7 @@ void ESKF::correct_flow(const MTF02Data &flowdata,
 
 void ESKF::correct_range(const MTF02Data &flowdata,
                          const StateBuffer &closest_buf) {
-  const float rho = flowdata.data.dist_mm * 1e-3f;
+  const float rho = flowdata.data.payload.dist_mm * 1e-3f;
 
   if (rho < 0.005f || rho > 5.0f) {
     return;
