@@ -11,14 +11,9 @@
 #include "logging/usb_serial.hpp"
 #include "mathutils.hpp"
 
-extern SPI_HandleTypeDef hspi1;
-extern TIM_HandleTypeDef htim2;
-
-const ImuSpiHw imu_hw{&hspi1, IMU_CS_GPIO_Port, IMU_CS_Pin, &htim2,
-                        TIM_CHANNEL_3};
-
 // Set once the driver is constructed; ISRs ignore events until then.
 static ICM42688 *imu_driver_p = nullptr;
+extern ImuSpiHw imu_hw; // defined in board.cpp
 
 void app(void) {
   // Constructed here (not at file scope) so they run after HAL_Init,
@@ -46,22 +41,4 @@ void app(void) {
   }
 }
 
-void HAL_TIM_IC_CaptureCallback(TIM_HandleTypeDef *htim) {
-  // IMU owns TIM2 Ch3 on PB10. Triggers IMU read when pulse captured
-  if (imu_driver_p && htim->Instance == TIM2 &&
-      htim->Channel == HAL_TIM_ACTIVE_CHANNEL_3) {
-    imu_driver_p->handle_drdy(TIM2->CCR3);
-  }
-}
 
-void HAL_SPI_TxRxCpltCallback(SPI_HandleTypeDef *hspi) {
-  if (imu_driver_p && hspi->Instance == SPI1) { // from imu
-    imu_driver_p->handle_spi_done();
-  }
-}
-
-void HAL_SPI_ErrorCallback(SPI_HandleTypeDef *hspi) {
-  if (imu_driver_p && hspi->Instance == SPI1) { // from imu
-    imu_driver_p->handle_spi_error();
-  }
-}
