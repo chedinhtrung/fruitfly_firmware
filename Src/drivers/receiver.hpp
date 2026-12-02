@@ -32,6 +32,7 @@ public:
       data_valid = read(latest);
       return data_valid;
     }
+    return false;
   }
 
   bool setup();

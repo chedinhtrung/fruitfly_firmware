@@ -88,13 +88,17 @@ struct PPMCommand
     uint32_t timestamp;
 };
 
-struct IBusFrame
+struct __attribute__((packed)) IBusFrame
 {
     uint8_t len;
     uint8_t command;
     uint16_t channels[14];
     uint16_t checksum;
+    uint32_t timestamp;
 };
+static_assert(sizeof(IBusFrame) == 36);
+static_assert(offsetof(IBusFrame, channels) == 2);
+static_assert(offsetof(IBusFrame, checksum) == 30);
 
 struct RPICommand
 {
