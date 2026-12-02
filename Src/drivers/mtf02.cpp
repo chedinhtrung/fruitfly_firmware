@@ -83,13 +83,9 @@ bool MTF02::parse_char(const uint8_t byte_in) {
       reset_parser();
       return true;
     }
-    buf.cancelSlot();
-    slot = nullptr;
     reset_parser();
     return false;
   default:
-    buf.cancelSlot();
-    slot = nullptr;
     reset_parser();
     break;
   }
