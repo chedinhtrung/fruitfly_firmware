@@ -63,8 +63,6 @@ bool MTF02::parse_char(const uint8_t byte_in) {
     if (slot->data.len_ == 0) {
       parse_step = 7;
     } else if (slot->data.len_ > kMaxPayloadLen) {
-      buf.cancelSlot();
-      slot = nullptr;
       reset_parser();
     } else {
       parse_step = 6;
