@@ -2,6 +2,7 @@
 #include "icm42688.hpp"
 #include "abstract_drivers.hpp"
 #include "mtf02.hpp"
+#include "receiver.hpp"
 #include "stm32f4xx_hal_uart.h"
 
 extern ICM42688* imu_driver_p;
@@ -15,7 +16,12 @@ extern MTF02* flow_driver_p;
 extern UART_HandleTypeDef huart1;
 OpticalFlowHw flow_hw{&huart1};
 
+extern PPMReceiver* radio_p;
+extern UART_HandleTypeDef huart2;
+ReceiverHw radio_hw{&huart2};
+
 /// route the interrupts to the correct devices
+
 /// IMU uses PB10 for interrupt capture
 void HAL_TIM_IC_CaptureCallback(TIM_HandleTypeDef *htim) {
   // IMU owns TIM2 Ch3 on PB10. Triggers IMU read when pulse captured
@@ -39,15 +45,25 @@ void HAL_SPI_ErrorCallback(SPI_HandleTypeDef *hspi) {
   }
 }
 
-/// called when MTF02 flow UART has new byte
+
 extern "C" void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size) {
+  /// called when MTF02 flow UART has new byte
   if (flow_driver_p && huart == &huart1) {
     flow_driver_p->handle_uart_dma_int(Size);
+  }
+
+  /// called when PPM receiver UART has new byte
+  if (radio_p && huart == &huart2) {
+    radio_p->handle_uart_dma_int(Size);
   }
 }
 
 extern "C" void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart) {
   if (flow_driver_p && huart == &huart1) {
-    flow_driver_p->setup(); 
-  }     // reception was stopped: restart it
+    flow_driver_p->setup();  // reception was stopped: restart it
+  }    
+
+  if (radio_p && huart == &huart2) {
+    radio_p->setup();  // reception was stopped: restart it
+  }
 }
