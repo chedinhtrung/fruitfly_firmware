@@ -9,10 +9,6 @@
 #include <stdint.h>
 #include "masterclock.h"
 
-#define FLOW_SAMPLE_RATE 120 //HZ
-
-constexpr float FLOW_SAMPLE_T = 1.0f/FLOW_SAMPLE_RATE * 1e6;
-
 class MTF02 : public OpticalFlowDriver {
 public:
   explicit MTF02(OpticalFlowHw hw);
@@ -20,19 +16,6 @@ public:
   bool setup() override;
   bool read(MTF02Data &out) override;
   void handle_uart_dma_int(uint16_t pos);
-
-  bool data_valid = false;
-  MTF02Data latest;
-
-  bool read() {
-    uint32_t now = micros();
-    if (time_abs_diff_us(last_read, now) > FLOW_SAMPLE_T) {
-      last_read = now;
-      data_valid = read(latest);
-      return data_valid;
-    }
-    return false;
-  }
 
 private:
   OpticalFlowHw hw_;
