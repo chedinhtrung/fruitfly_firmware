@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include "main.h"
+#include "stm32f4xx_hal_uart.h"
 
 /// Abstract IMU driver class
 /// An ImuDriver is responsible for talking over SPI with the IMU chip and
@@ -48,12 +49,14 @@ public:
     virtual bool write() { return false; }
 };
 
+struct OpticalFlowHw {
+  UART_HandleTypeDef* huart;
+};
+
 class OpticalFlowDriver {
 public:
     virtual ~OpticalFlowDriver() = default;
     virtual bool setup() = 0;
-    virtual bool parse() = 0;
-    virtual bool has_bytes() = 0;
     virtual bool read(MTF02Data &data) = 0;
     virtual bool write() { return false; }
 };

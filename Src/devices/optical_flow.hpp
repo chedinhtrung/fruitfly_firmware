@@ -17,8 +17,6 @@ public:
     explicit OpticalFlow(OpticalFlowDriver &driver);
 
     bool setup();
-    bool kick();
-    bool has_bytes() const;
     bool read(MTF02Data &out);
 
 private:
@@ -39,12 +37,12 @@ inline Vec3WithTrust get_raw_flow_with_trust(const MTF02Data &flowdata, Vec3 gyr
     constexpr float FLOW_QUALITY_MAX = 255.0f;
     constexpr float GYRO_MULTIPLIER_MAX = 3.6f;
 
-    const float range_m = 0.001f * static_cast<float>(flowdata.data.dist_mm);
+    const float range_m = 0.001f * static_cast<float>(flowdata.data.payload.dist_mm);
 
     bool flow_ok =
-        flowdata.data.dist_status == 1 &&
-        flowdata.data.flow_status == 1 &&
-        flowdata.data.flow_quality >= 20;
+        flowdata.data.payload.dist_status == 1 &&
+        flowdata.data.payload.flow_status == 1 &&
+        flowdata.data.payload.flow_quality >= 20;
 
     if (!flow_ok)
     {
@@ -52,21 +50,21 @@ inline Vec3WithTrust get_raw_flow_with_trust(const MTF02Data &flowdata, Vec3 gyr
     }
 
     if (range_m < 0.01f || range_m > 5.0f ||
-        flowdata.data.flow_status != 1 ||
-        flowdata.data.dist_status != 1)
+        flowdata.data.payload.flow_status != 1 ||
+        flowdata.data.payload.dist_status != 1)
     {
         return Vec3WithTrust{Vec3{}, Vec3{}};
     }
 
     // Optical flow in sensor angular rate units (rad/s).
     Vec3 flow_radps{
-        static_cast<float>(flowdata.data.flow_x) * FLOW_RAD_PER_CENTIRAD,
-        static_cast<float>(flowdata.data.flow_y) * FLOW_RAD_PER_CENTIRAD,
+        static_cast<float>(flowdata.data.payload.flow_x) * FLOW_RAD_PER_CENTIRAD,
+        static_cast<float>(flowdata.data.payload.flow_y) * FLOW_RAD_PER_CENTIRAD,
         0.0f};
 
     // flow_radps = flow_lpf.update(flow_radps); // legacy, no longer needs
 
-    float q_norm = flowdata.data.flow_quality / 255.0f;
+    float q_norm = flowdata.data.payload.flow_quality / 255.0f;
     q_norm = constrain(q_norm, 0.0f, 1.0f);
 
     // Low quality = low confidence = high scale

@@ -31,20 +31,38 @@ static_assert(offsetof(RawImuData, accel) == offsetof(RawImuData, junk) + 1);
 static_assert(offsetof(RawImuData, gyro)  == offsetof(RawImuData, accel) + 6);
 static_assert(sizeof(RawImuData) == 20);
 
-struct MTF02Payload {
+
+struct __attribute__((packed))  MTF02Payload {
     uint32_t time_ms = 0;
     uint32_t dist_mm = 0;
-    uint8_t strength = 0;
-    uint8_t precision = 0;
+    uint8_t dist_strength = 0;
+    uint8_t dist_precision = 0;
     uint8_t dist_status = 0;
+    uint8_t resv_1 = 0;
     int16_t flow_x = 0;
     int16_t flow_y = 0;
     uint8_t flow_quality = 0;
     uint8_t flow_status = 0;
+    uint16_t resv_2 = 0;
 };
 
+static_assert(sizeof(MTF02Payload) == 20);
+
+struct __attribute__((packed))  MTF02Frame {
+    uint8_t stx_ = 0;
+    uint8_t dev_id_ = 0;
+    uint8_t sys_id_ = 0;
+    uint8_t msg_id_ = 0;
+    uint8_t seq_ = 0;
+    uint8_t len_ = 0;
+    MTF02Payload payload;
+    uint8_t checksum_ = 0;
+};
+
+static_assert(sizeof(MTF02Frame) == sizeof(MTF02Payload) + 7);
+
 struct MTF02Data{
-    MTF02Payload data; 
+    MTF02Frame data; 
     uint32_t timestamp;
 };
 
