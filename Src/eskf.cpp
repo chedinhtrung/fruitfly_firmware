@@ -3,9 +3,9 @@
 #include "fc_math.hpp"
 #include "logging.hpp"
 #include "lpf.hpp"
+#include "masterclock.h"
 #include "mathutils.hpp"
 #include "optical_flow.hpp"
-#include "masterclock.h"
 
 ESKF::ESKF() {
   // Setting the initial state uncertainty
@@ -62,20 +62,57 @@ void ESKF::setup(Vec3 accel) {
   nominal.v = Vec3{0.0f, 0.0f, 0.0f};
   nominal.ab = Vec3{0.0f, 0.0f, 0.0f}; // m/s^2
   nominal.wb = Vec3{0.0f, 0.0f, 0.0f}; // rad/s
+
+  // resets the covariances
+  // Setting the initial state uncertainty
+  P.Fill(0.0f);
+
+  // position uncertainty
+  P(0, 0) = 0.01f; // x, m^2
+  P(1, 1) = 0.01f;
+  P(2, 2) = 0.1f;
+
+  // velocity uncertainty
+  P(3, 3) = 0.01f; // vx, (m/s)^2
+  P(4, 4) = 0.01f;
+  P(5, 5) = 0.01f;
+
+  // attitude error uncertainty. NOT Euler! But for small angle and
+  // initial guess, it can be.
+  P(6, 6) = sqr(5.0f * RAD_PER_DEG);  // roll
+  P(7, 7) = sqr(5.0f * RAD_PER_DEG);  // pitch
+  P(8, 8) = sqr(30.0f * RAD_PER_DEG); // yaw
+
+  // accel bias uncertainty
+  P(9, 9) = sqr(0.2f); // m/s^2
+  P(10, 10) = sqr(0.2f);
+  P(11, 11) = sqr(0.2f);
+
+  // gyro bias uncertainty
+  P(12, 12) = sqr(0.02f); // rad/s
+  P(13, 13) = sqr(0.02f);
+  P(14, 14) = sqr(0.02f);
+
+  last_imu_timestamp = 0;
+  last_imudata = {};
 }
 
-bool ESKF::propagate_core(const ImuData &imudata) {
-  // P 60 - 61 Joan Sola
+/// P 60 - 61 Joan Sola
+void ESKF::propagate(const ImuData &imudata) {
+
+  // didn't have enough imu data
   if (last_imu_timestamp == 0) {
     last_imu_timestamp = imudata.timestamp;
-    return false;
+    last_imudata = imudata;
+    return;
   }
 
   float dt = (uint32_t)(imudata.timestamp - last_imu_timestamp) * 1e-6f;
 
   if (dt <= 0.0f || dt > 0.02f) {
     last_imu_timestamp = imudata.timestamp;
-    return false;
+    last_imudata = imudata;
+    return;
   }
 
   float dt2 = dt * dt;
@@ -202,14 +239,7 @@ bool ESKF::propagate_core(const ImuData &imudata) {
   P = (Pnew + ~Pnew) * 0.5f;
 
   last_imu_timestamp = imudata.timestamp;
-
-  return true;
-}
-
-void ESKF::propagate(const ImuData &imudata) {
-  if (propagate_core(imudata)) {
-    push_buffer(imudata);
-  }
+  last_imudata = imudata;
 }
 
 void ESKF::inject(const ErrorState &e) {
@@ -309,53 +339,40 @@ void ESKF::correct_gravity(const Vec3 &accel) {
   inject(e);
 }
 
-void ESKF::correct_flow_and_range(const MTF02Data &flowdata) {
-  int buf_idx = get_closest_buf(flowdata.timestamp);
-  if (buf_idx == -1) {
-    return;
-  }
-
-  // 1) Restore estimator to delayed time.
-  nominal = state_buf[buf_idx].state;
-  P = state_buf[buf_idx].P;
-  last_imu_timestamp = state_buf[buf_idx].timestamp;
-
-  // correct then save back to buffer
-  correct_flow(flowdata, state_buf[buf_idx]);
-  correct_range(flowdata, state_buf[buf_idx]);
-  state_buf[buf_idx].state = nominal;
-  state_buf[buf_idx].P = P;
-
-  replay_from(buf_idx);
-}
-
-void ESKF::correct_flow(const MTF02Data &flowdata,
-                        const StateBuffer &closest_buf) {
+void ESKF::correct_flow(const MTF02Data &flowdata) {
   // Refer to the flow observation in the docs
 
   // const StateBuffer *closest_buf = get_closest_buf(flowdata.timestamp);
+  if (last_imu_timestamp == 0)
+    return; // no IMU sample since setup()
 
-  const float rho = flowdata.data.payload.dist_mm * 1e-3;
+  const float rho = flowdata.data.payload.dist_mm * 1e-3f;
 
-  Vec3WithTrust flow =
-      get_raw_flow_with_trust(flowdata, closest_buf.imudata.gyro);
+  Vec3WithTrust flow = get_raw_flow_with_trust(flowdata, last_imudata.gyro);
   const float trust_x_raw = flow.trust.x;
   const float trust_y_raw = flow.trust.y;
 
+  /// gating against low trust flow samples
   if (trust_x_raw <= 0.0f && trust_y_raw <= 0.0f) {
     return;
   }
 
-  if (rho < 0.005f || rho > 5.0f) {
+  /// gating against out-of-range of flow correction
+  /// below 1cm or above 5m
+  // TODO: make it low trust. GPS / baro might still give flow a chance to
+  // correct
+  /*
+  if (rho < 0.01f || rho > 5.0f) {
     return;
   }
+  */
 
   const float trust_x = constrain(trust_x_raw, 0.05f, 1.0f);
   const float trust_y = constrain(trust_y_raw, 0.05f, 1.0f);
 
   const Vec3 v_G_B = nominal.q.T() * nominal.v * nominal.q;
 
-  const Vec3 omegr_GP = closest_buf.imudata.gyro - nominal.wb;
+  const Vec3 omegr_GP = last_imudata.gyro - nominal.wb;
 
   // Earth -> body rotation.
   BLA::Matrix<3, 3> R_EB = quatToRotMat(nominal.q); // body -> earth
@@ -509,10 +526,11 @@ void ESKF::correct_flow(const MTF02Data &flowdata,
   inject(e);
 }
 
-void ESKF::correct_range(const MTF02Data &flowdata,
-                         const StateBuffer &closest_buf) {
+void ESKF::correct_range(const MTF02Data &flowdata) {
+
   const float rho = flowdata.data.payload.dist_mm * 1e-3f;
 
+  /// dont trust range sensor beyond its limits
   if (rho < 0.005f || rho > 5.0f) {
     return;
   }
@@ -524,17 +542,18 @@ void ESKF::correct_range(const MTF02Data &flowdata,
 
   Vec3 Rz{R_EB(2, 0), R_EB(2, 1), R_EB(2, 2)};
 
+  /// dont trust the range sensor if drone too tilted.
+  /// too tilted = z-axis of drone, projected onto world frame, has too little z
+  /// component hence we gate using R_EB(2,2) = vertical component of drone's z
+  /// axis in earth frame
   float R_22 = R_EB(2, 2);
-
   if (R_22 < 0.7f) {
-    return; // too tilted
+    return; // too tilted.
   }
 
   float _Er_S = nominal.p.z + dot(Rz, _Br_GS);
 
   float rho_pred = (-h_terrain - _Er_S) / R_22;
-
-  float Hpz = -1.0f / R_22;
 
   Vec3 a_B = _Br_GS + e_z * rho_pred;
 
@@ -615,6 +634,7 @@ void ESKF::correct_range(const MTF02Data &flowdata,
 
   ErrorState e = unpack_error(dx);
 
+  /// Safety clamps
   // Safety clamps for dp, dvz and dtheta
   constexpr float MAX_DPZ_CORR = 0.10f; // m per update
   if (fabsf(e.dp.z) > MAX_DPZ_CORR) {
@@ -626,12 +646,13 @@ void ESKF::correct_range(const MTF02Data &flowdata,
     e.dv.z = constrain(e.dv.z, -MAX_DVZ_CORR, MAX_DVZ_CORR);
   }
 
-  constexpr float MAX_DTHETA_CORR = 1.0f * DEG_PER_RAD;
+  constexpr float MAX_DTHETA_CORR = 1.0f * RAD_PER_DEG;
   float dtheta_norm = sqrtf(dot(e.dtheta, e.dtheta));
   if (dtheta_norm > MAX_DTHETA_CORR) {
     e.dtheta *= MAX_DTHETA_CORR / dtheta_norm;
   }
 
+  /// injection
   // Optional: kill effect on accel and gyro bias
   // e.dab = Vec3{0.0f, 0.0f, 0.0f};
   // e.dwb = Vec3{0.0f, 0.0f, 0.0f};
@@ -640,7 +661,7 @@ void ESKF::correct_range(const MTF02Data &flowdata,
 }
 
 void ESKF::correct_baro(float baro_alt_m, float trust) {
-  if (trust <= 1e-2)
+  if (trust <= 1e-2f)
     return;
 
   // baro altitude positive up; ESKF p.z positive down
@@ -746,12 +767,6 @@ void ESKF::correct_baro(float baro_alt_m, float trust) {
   e.dv.z = constrain(e.dv.z, -MAX_DVZ_CORR, MAX_DVZ_CORR);
 
   inject(e);
-
-  int newest = newest_buf_index();
-  if (newest >= 0) {
-    state_buf[newest].state = nominal;
-    state_buf[newest].P = P;
-  }
 }
 
 void ESKF::reset_zero_vxy(float sigma_mps) {
@@ -809,68 +824,4 @@ void ESKF::reset_zero_vxy(float sigma_mps) {
 
 void ESKF::reset_baro_offset(float baro_alt_m) {
   baro_offset_m = baro_alt_m + nominal.p.z;
-}
-
-void ESKF::push_buffer(const ImuData &imudata) {
-  state_buf[buf_head] = StateBuffer{imudata, nominal, P, imudata.timestamp};
-
-  buf_head = (buf_head + 1) % STATE_BUF_SIZE;
-  if (buf_count < STATE_BUF_SIZE) {
-    buf_count++;
-  }
-}
-
-int ESKF::get_closest_buf(uint32_t timestamp) const {
-  if (buf_count == 0) {
-    return -1;
-  }
-
-  int closest_buf_idx = -1;
-  uint32_t best_err = UINT32_MAX;
-
-  // line search is fine, we have only max 50 or so
-  for (uint32_t i = 0; i < buf_count; i++) {
-    const StateBuffer &s = state_buf[i];
-    uint32_t err = time_abs_diff_us(s.timestamp, timestamp);
-
-    if (err < best_err) {
-      best_err = err;
-      closest_buf_idx = i;
-    }
-  }
-
-  return closest_buf_idx;
-}
-
-int ESKF::newest_buf_index() const {
-  if (buf_count == 0) {
-    return -1;
-  }
-
-  return (buf_head + STATE_BUF_SIZE - 1) % STATE_BUF_SIZE;
-}
-
-/// after updating the EKSF state in the past,
-/// use the cached imu measurements to play it forward.
-/// can be a bit heavy, not sure if neccessary
-void ESKF::replay_from(int buf_idx) {
-  int newest = newest_buf_index();
-  if (newest < 0 || buf_idx < 0) {
-    return;
-  }
-
-  int cur = buf_idx;
-
-  while (cur != newest) {
-    int next = (cur + 1) % STATE_BUF_SIZE;
-
-    if (propagate_core(state_buf[next].imudata)) {
-      // correct_gravity(state_buf[next].imudata.accel);
-      state_buf[next].state = nominal;
-      state_buf[next].P = P;
-      state_buf[next].timestamp = state_buf[next].imudata.timestamp;
-    }
-
-    cur = next;
-  }
 }

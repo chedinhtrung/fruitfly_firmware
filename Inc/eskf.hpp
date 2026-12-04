@@ -7,9 +7,6 @@
 #include <cstdint>
 #include "config.hpp"
 
-constexpr uint32_t STATE_BUFFER_US = 100000; // 100ms buffer
-constexpr int STATE_BUF_SIZE = STATE_BUFFER_US / PERIOD_US;
-
 struct NominalState
 {
     Vec3 p;       // position
@@ -28,19 +25,10 @@ struct ErrorState
     Vec3 dwb;
 };
 
-struct StateBuffer
-{
-    ImuData imudata;
-    NominalState state;
-    BLA::Matrix<15, 15> P;
-    uint32_t timestamp;
-};
-
 class ESKF
 {
 private:
     BLA::Matrix<15, 15> P;  // Covariance of the estimation
-    BLA::Matrix<15, 15> Fx; // Transition
 
     // accel white noise, m/s^2 / sqrt(Hz)
     float sigma_an_mps2 = 0.8f;
@@ -72,21 +60,7 @@ private:
 
     float baro_offset_m = 0.0f;
 
-    bool propagate_core(const ImuData &imudata);
-    int get_closest_buf(uint32_t timestamp) const;
-
-    void correct_flow(const MTF02Data &flowdata, const StateBuffer &closest_buf);
-    void correct_range(const MTF02Data &flowdata, const StateBuffer &closest_buf);
-    void replay_from(int buf_idx);
-
-    // State buffering for delayed correction because usually other sensors (baro, gps, etc.) are slower than gyro
-
-    StateBuffer state_buf[STATE_BUF_SIZE];
-    uint32_t buf_head = 0;
-    uint32_t buf_count = 0; // to keep track of initial when there is garbage data.
-
-    int newest_buf_index() const;
-    void push_buffer(const ImuData &imudata);
+    ImuData last_imudata{};
 
 public:
     NominalState nominal;
@@ -99,7 +73,8 @@ public:
     void propagate(const ImuData &imudata);
 
     void correct_gravity(const Vec3 &accel);
-    void correct_flow_and_range(const MTF02Data &flowdata);
+    void correct_flow(const MTF02Data &flowdata);
+    void correct_range(const MTF02Data &flowdata);
     void correct_baro(float baro_alt_m, float trust=1.0f);
 
     void reset_zero_vxy(float sigma_mps = 0.03f);

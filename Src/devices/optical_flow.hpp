@@ -12,10 +12,7 @@
 
 // In reality flow arrives late, often several ms behind the actual velocity
 // This constant needs to be tuned.
-constexpr uint32_t FLOW_DELAY_US = 25000; // 2ms
-
-#define FLOW_SAMPLE_RATE 120 //HZ
-constexpr float FLOW_SAMPLE_T = 1.0f/FLOW_SAMPLE_RATE * 1e6;
+constexpr uint32_t FLOW_DELAY_US = 25000; // 2.5ms
 
 class OpticalFlow {
 public:
@@ -26,15 +23,6 @@ public:
   bool data_valid = false;
   MTF02Data latest;
   uint32_t last_read = 0;
-  bool read() {
-    uint32_t now = micros();
-    if (time_abs_diff_us(last_read, now) > FLOW_SAMPLE_T) {
-      last_read = now;
-      data_valid = read(latest);
-      return data_valid;
-    }
-    return false;
-  }
 
 private:
   OpticalFlowDriver &driver_;
