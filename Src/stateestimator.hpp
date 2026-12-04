@@ -107,6 +107,19 @@ public:
   /// forward-integrated state, about ESKF_DELAY us ahead of eskf nominal
   NominalState latest_state;
 
+  /// newest raw imu sample (for rate control). false if none yet.
+  bool newest_imu(ImuData &out) const {
+    if (imu_stream.empty()) {
+      return false;
+    }
+    out = imu_stream.at(imu_stream.newest());
+    return true;
+  }
+
+  /// call after anything outside step_eskf modifies eskf.nominal
+  /// (e.g. reset_zero_vxy), so latest_state rebuilds from it
+  void request_rewind() { pred_rewind_pending = true; }
+
   void feed_imustream(ImuDevice &device) { copy_to_stream(device, imu_stream); }
   void feed_flowstream(OpticalFlow &device) {
     copy_to_stream(device, flow_stream);
