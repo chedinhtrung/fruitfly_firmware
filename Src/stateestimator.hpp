@@ -90,8 +90,16 @@ private:
   Stream<MTF02Data, 16> flow_stream;
   uint32_t eskf_flow_seq = 0;
 
+  /// invariant: timestamp eskf.nominal is currently at (0 = not started)
   uint32_t last_eskf_imu_timestamp = 0;
-  uint32_t newest_imu_timestamp = 0;
+
+  /// output predictor bookkeeping. Invariants:
+  ///   pred_imu_seq  = next imu sample NOT yet integrated into latest_state
+  ///   pred_last_ts  = timestamp latest_state is currently at (0 = not started)
+  uint32_t pred_imu_seq = 0;
+  uint32_t pred_last_ts = 0;
+  /// set by step_eskf when a correction changed eskf.nominal
+  bool pred_rewind_pending = false;
 
 public:
   explicit StateEstimator(ESKF &eskf_) : eskf(eskf_) {}
@@ -131,8 +139,9 @@ public:
         eskf.correct_flow(flow_sample);
         eskf.correct_range(flow_sample);
 
-        /// after correction event, replay the latest state
-        replay_latest_state();
+        /// predictor must rebuild from the corrected delayed state.
+        /// Only flagged here: several corrections in one call -> one replay
+        pred_rewind_pending = true;
         eskf_flow_seq += 1;
       }
       // add other measurements here
@@ -144,57 +153,38 @@ public:
     }
   }
 
-  /// after each correction event, latest state is
-  /// re-propagated from the correction instance
-  void replay_latest_state() {
-    latest_state = eskf.nominal;
-    uint32_t imu_seq = eskf_imu_seq;
-    uint32_t r_last_imu_timestamp = last_eskf_imu_timestamp;
-    if (r_last_imu_timestamp == 0) {
-      return;
+  /// Output predictor: keeps latest_state at the newest imu sample.
+  /// Call every loop, after step_eskf().
+  ///  - normally: integrates only the imu samples that arrived since last call
+  ///  - after a correction: rewinds to the delayed eskf state and replays
+  ///    (~ESKF_DELAY worth of samples, not time-budgeted on purpose)
+  void step_predictor() {
+    /// rewind if eskf was corrected, or if the samples we still needed
+    /// were overwritten (we can't continue from a gap, rebuild instead)
+    if (pred_rewind_pending || pred_imu_seq < imu_stream.oldest()) {
+      latest_state = eskf.nominal;
+      pred_imu_seq = eskf_imu_seq;
+      pred_last_ts = last_eskf_imu_timestamp;
+      pred_rewind_pending = false;
     }
 
-    while (imu_stream.valid(imu_seq)) {
+    while (imu_stream.valid(pred_imu_seq)) {
+      const ImuData &imudata = imu_stream.at(pred_imu_seq);
+      pred_imu_seq += 1;
 
-      ImuData imudata = imu_stream.at(imu_seq);
-      float dt = (uint32_t)(imudata.timestamp - r_last_imu_timestamp) * 1e-6f;
-      r_last_imu_timestamp = imudata.timestamp;
-      if (dt < 0.5e-6f) {
-        imu_seq += 1;
+      /// boot: no time anchor yet, mirror ESKF::propagate and just anchor
+      if (pred_last_ts == 0) {
+        pred_last_ts = imudata.timestamp;
         continue;
-      } // first sample does not count
-
-      propagate_latest_state(imudata, dt);
-
-      imu_seq += 1;
-    }
-  }
-
-  void propagate_latest_state(const ImuData &imudata, float dt) {
-    Vec3 gyro_u = imudata.gyro - latest_state.wb;
-    Vec3 accel_u = imudata.accel * G_EARTH_MPS2 - latest_state.ab;
-
-    Quaternion q = latest_state.q;
-
-    Vec3 a_world = q * accel_u * q.T() + GRAVITY_EARTH;
-
-    // Basic IMU sanity gate on raw accel norm in g.
-    const float accel_norm_g = sqrtf(dot(imudata.accel, imudata.accel));
-
-    bool accel_bad = accel_norm_g < 0.1f || accel_norm_g > 5.0f;
-
-    // Clamp net world acceleration used for nominal integration.
-    constexpr float MAX_PROP_ACCEL_MPS2 = 25.0f;
-    float a_world_norm = sqrtf(dot(a_world, a_world));
-    if (accel_bad || a_world_norm > MAX_PROP_ACCEL_MPS2) {
-      if (a_world_norm > MAX_PROP_ACCEL_MPS2) {
-        a_world *= MAX_PROP_ACCEL_MPS2 / a_world_norm;
       }
-    }
 
-    latest_state.p =
-        latest_state.p + latest_state.v * dt + a_world * dt * dt * 0.5f;
-    latest_state.v = latest_state.v + a_world * dt;
-    latest_state.q = normalize(latest_state.q * qexp(gyro_u * dt));
+      uint32_t dt_us = imudata.timestamp - pred_last_ts;
+      pred_last_ts = imudata.timestamp;
+      if (dt_us == 0) {
+        continue; // duplicate timestamp, nothing to integrate
+      }
+      // same dynamics as the eskf mean, by construction
+      integrate_nominal(latest_state, imudata, dt_us * 1e-6f);
+    }
   }
 };

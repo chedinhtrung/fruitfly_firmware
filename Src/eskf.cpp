@@ -97,6 +97,35 @@ void ESKF::setup(Vec3 accel) {
   last_imudata = {};
 }
 
+NominalStepInfo integrate_nominal(NominalState &s, const ImuData &imu,
+                                  float dt) {
+  NominalStepInfo info;
+  info.gyro_u = imu.gyro - s.wb;
+  info.accel_u = imu.accel * G_EARTH_MPS2 - s.ab;
+  info.R = quatToRotMat(s.q);
+
+  const Quaternion &q = s.q;
+  Vec3 a_world = q * info.accel_u * q.T() + GRAVITY_EARTH;
+
+  // Basic IMU sanity gate on raw accel norm in g.
+  const float accel_norm_g = sqrtf(dot(imu.accel, imu.accel));
+  const bool accel_bad = accel_norm_g < 0.1f || accel_norm_g > 5.0f;
+
+  // Clamp net world acceleration used for nominal integration.
+  constexpr float MAX_PROP_ACCEL_MPS2 = 25.0f;
+  const float a_world_norm = sqrtf(dot(a_world, a_world));
+  const bool clamped = a_world_norm > MAX_PROP_ACCEL_MPS2;
+  if (clamped) {
+    a_world *= MAX_PROP_ACCEL_MPS2 / a_world_norm;
+  }
+  info.accel_suspicious = accel_bad || clamped;
+
+  s.p = s.p + s.v * dt + a_world * dt * dt * 0.5f;
+  s.v = s.v + a_world * dt;
+  s.q = normalize(s.q * qexp(info.gyro_u * dt));
+  return info;
+}
+
 /// P 60 - 61 Joan Sola
 void ESKF::propagate(const ImuData &imudata) {
 
@@ -117,38 +146,15 @@ void ESKF::propagate(const ImuData &imudata) {
 
   float dt2 = dt * dt;
 
-  Vec3 gyro_u = imudata.gyro - nominal.wb;
-  Vec3 accel_u = imudata.accel * G_EARTH_MPS2 - nominal.ab;
+  // mean propagation (shared with the output predictor)
+  const NominalStepInfo step = integrate_nominal(nominal, imudata, dt);
+  const BLA::Matrix<3, 3> &R = step.R;
+  const Vec3 &accel_u = step.accel_u;
+  const Vec3 &gyro_u = step.gyro_u;
 
-  BLA::Matrix<3, 3> R = quatToRotMat(nominal.q);
-
-  Quaternion q = nominal.q;
-
-  Vec3 a_world = q * accel_u * q.T() + GRAVITY_EARTH;
-
-  // Basic IMU sanity gate on raw accel norm in g.
-  const float accel_norm_g = sqrtf(dot(imudata.accel, imudata.accel));
-
-  bool accel_bad = accel_norm_g < 0.1f || accel_norm_g > 5.0f;
-
-  // Clamp net world acceleration used for nominal integration.
-  constexpr float MAX_PROP_ACCEL_MPS2 = 25.0f;
-  float a_world_norm = sqrtf(dot(a_world, a_world));
-
-  float accel_q_scale = 1.0f; // artifically scaling for accel's variance
-
-  if (accel_bad || a_world_norm > MAX_PROP_ACCEL_MPS2) {
-    if (a_world_norm > MAX_PROP_ACCEL_MPS2) {
-      a_world *= MAX_PROP_ACCEL_MPS2 / a_world_norm;
-    }
-
-    // This sample was suspicious. Let measurements correct more easily later.
-    accel_q_scale = 25.0f; // 5x sigma equivalent
-  }
-
-  nominal.p = nominal.p + nominal.v * dt + a_world * dt * dt * 0.5f;
-  nominal.v = nominal.v + a_world * dt;
-  nominal.q = normalize(nominal.q * qexp(gyro_u * dt));
+  // Suspicious sample: inflate accel noise so measurements correct more
+  // easily later. 25 = 5x sigma equivalent.
+  const float accel_q_scale = step.accel_suspicious ? 25.0f : 1.0f;
 
   // This mess is doint P = FPF^T + Qx, but optimized for the fact that
   // F is mostly zeroes and I

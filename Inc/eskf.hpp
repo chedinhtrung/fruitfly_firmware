@@ -25,6 +25,20 @@ struct ErrorState
     Vec3 dwb;
 };
 
+/// What the covariance propagation needs from a nominal step.
+/// All values are from BEFORE the state was advanced.
+struct NominalStepInfo
+{
+    BLA::Matrix<3, 3> R; // body->world rotation at the start of the step
+    Vec3 accel_u;        // bias-corrected specific force, body frame, m/s^2
+    Vec3 gyro_u;         // bias-corrected angular rate, body frame, rad/s
+    bool accel_suspicious; // raw accel failed sanity gate or got clamped
+};
+
+/// The nominal-state dynamics: advance s by one imu sample over dt seconds.
+/// Includes input conditioning (accel sanity gate + clamp)
+NominalStepInfo integrate_nominal(NominalState &s, const ImuData &imu, float dt);
+
 class ESKF
 {
 private:
