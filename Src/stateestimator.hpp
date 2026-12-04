@@ -149,8 +149,8 @@ public:
           get_latest_before(flow_stream, imu_sample.timestamp, eskf_flow_seq);
       if (flow_due) {
         MTF02Data flow_sample = flow_stream.at(eskf_flow_seq);
-        eskf.correct_flow(flow_sample);
-        eskf.correct_range(flow_sample);
+        eskf.correct_flow(flow_sample.data.payload);
+        eskf.correct_range(flow_sample.data.payload);
 
         /// predictor must rebuild from the corrected delayed state.
         /// Only flagged here: several corrections in one call -> one replay

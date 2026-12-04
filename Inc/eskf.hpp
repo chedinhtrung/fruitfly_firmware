@@ -6,6 +6,7 @@
 #include "imu.hpp"
 #include <cstdint>
 #include "config.hpp"
+#include "shared_types.hpp"
 
 struct NominalState
 {
@@ -87,8 +88,8 @@ public:
     void propagate(const ImuData &imudata);
 
     void correct_gravity(const Vec3 &accel);
-    void correct_flow(const MTF02Data &flowdata);
-    void correct_range(const MTF02Data &flowdata);
+    void correct_flow(const MTF02Payload &flowdata);
+    void correct_range(const MTF02Payload &flowdata);
     void correct_baro(float baro_alt_m, float trust=1.0f);
 
     void reset_zero_vxy(float sigma_mps = 0.03f);

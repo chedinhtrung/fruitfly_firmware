@@ -36,7 +36,7 @@ private:
   uint32_t last_range_update_us_ = 0;
 };
 
-inline Vec3WithTrust get_raw_flow_with_trust(const MTF02Data &flowdata,
+inline Vec3WithTrust get_raw_flow_with_trust(const MTF02Payload &flowdata,
                                              Vec3 gyro) {
   constexpr float FLOW_RAD_PER_CENTIRAD = 0.01f;
   constexpr float FLOW_QUALITY_MIN = 20.0f;
@@ -44,31 +44,31 @@ inline Vec3WithTrust get_raw_flow_with_trust(const MTF02Data &flowdata,
   constexpr float GYRO_MULTIPLIER_MAX = 3.6f;
 
   const float range_m =
-      0.001f * static_cast<float>(flowdata.data.payload.dist_mm);
+      0.001f * static_cast<float>(flowdata.dist_mm);
 
-  bool flow_ok = flowdata.data.payload.dist_status == 1 &&
-                 flowdata.data.payload.flow_status == 1 &&
-                 flowdata.data.payload.flow_quality >= 20;
+  bool flow_ok = flowdata.dist_status == 1 &&
+                 flowdata.flow_status == 1 &&
+                 flowdata.flow_quality >= 20;
 
   if (!flow_ok) {
     return Vec3WithTrust{Vec3{}, Vec3{}};
   }
 
   if (range_m < 0.01f || range_m > 5.0f ||
-      flowdata.data.payload.flow_status != 1 ||
-      flowdata.data.payload.dist_status != 1) {
+      flowdata.flow_status != 1 ||
+      flowdata.dist_status != 1) {
     return Vec3WithTrust{Vec3{}, Vec3{}};
   }
 
   // Optical flow in sensor angular rate units (rad/s).
   Vec3 flow_radps{
-      static_cast<float>(flowdata.data.payload.flow_x) * FLOW_RAD_PER_CENTIRAD,
-      static_cast<float>(flowdata.data.payload.flow_y) * FLOW_RAD_PER_CENTIRAD,
+      static_cast<float>(flowdata.flow_x) * FLOW_RAD_PER_CENTIRAD,
+      static_cast<float>(flowdata.flow_y) * FLOW_RAD_PER_CENTIRAD,
       0.0f};
 
   // flow_radps = flow_lpf.update(flow_radps); // legacy, no longer needs
 
-  float q_norm = flowdata.data.payload.flow_quality / 255.0f;
+  float q_norm = flowdata.flow_quality / 255.0f;
   q_norm = constrain(q_norm, 0.0f, 1.0f);
 
   // Low quality = low confidence = high scale

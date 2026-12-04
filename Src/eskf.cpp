@@ -6,6 +6,7 @@
 #include "masterclock.h"
 #include "mathutils.hpp"
 #include "optical_flow.hpp"
+#include "shared_types.hpp"
 
 ESKF::ESKF() {
   // Setting the initial state uncertainty
@@ -338,21 +339,25 @@ void ESKF::correct_gravity(const Vec3 &accel) {
 
   // intentionally make this correction only about attitude, not about position
   // / vel
-  e.dp = Vec3{0, 0, 0};
-  e.dv = Vec3{0, 0, 0};
-  e.dab = Vec3{0, 0, 0};
+  e.dp = Vec3{0.0f, 0.0f, 0.0f};
+  e.dv = Vec3{0.0f, 0.0f, 0.0f};
+  e.dab = Vec3{0.0f, 0.0f, 0.0f};
 
   inject(e);
 }
 
-void ESKF::correct_flow(const MTF02Data &flowdata) {
+void ESKF::correct_flow(const MTF02Payload &flowdata) {
   // Refer to the flow observation in the docs
 
   // const StateBuffer *closest_buf = get_closest_buf(flowdata.timestamp);
   if (last_imu_timestamp == 0)
     return; // no IMU sample since setup()
 
-  const float rho = flowdata.data.payload.dist_mm * 1e-3f;
+  if (!flowdata.flow_status){  // invalid flow data
+    return;
+  }
+
+  const float rho = flowdata.dist_mm * 1e-3f;
 
   Vec3WithTrust flow = get_raw_flow_with_trust(flowdata, last_imudata.gyro);
   const float trust_x_raw = flow.trust.x;
@@ -532,14 +537,18 @@ void ESKF::correct_flow(const MTF02Data &flowdata) {
   inject(e);
 }
 
-void ESKF::correct_range(const MTF02Data &flowdata) {
+void ESKF::correct_range(const MTF02Payload &flowdata) {
 
-  const float rho = flowdata.data.payload.dist_mm * 1e-3f;
-
+  if (!flowdata.dist_status){
+    return; // invalid status from range sensor
+  }
+  float rho = flowdata.dist_mm * 1e-3f;
   /// dont trust range sensor beyond its limits
   if (rho < 0.005f || rho > 5.0f) {
     return;
   }
+
+  /// TODO: use the strength and status 
 
   BLA::Matrix<3, 3> R_EB = quatToRotMat(nominal.q); // body -> earth
 
