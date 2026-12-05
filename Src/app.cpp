@@ -20,6 +20,7 @@
 #include "shared_types.hpp"
 #include "stateestimator.hpp"
 #include "statemachine.hpp"
+#include "rpi.hpp"
 
 // Set once the driver is constructed; ISRs ignore events until then.
 ICM42688 *imu_driver_p = nullptr;
@@ -30,6 +31,12 @@ extern OpticalFlowHw flow_hw;
 
 PPMReceiver *radio_p = nullptr;
 extern ReceiverHw radio_hw;
+
+RPi* pi_p = nullptr;
+extern RPiHw pi_hw;
+
+static Stream<ImuData, 256> imu_stream;
+static Stream<MTF02Data, 16> flow_stream;
 
 // Flight logic ported from FlightControllerNanoV2 (main.cpp / main.h).
 static ESKF eskf;
@@ -108,7 +115,7 @@ void app(void) {
   eskf.setup(imu_data.accel);
 
   // static: holds ~8 KB of sample buffers, keep it off the stack
-  static StateEstimator stateestimator(eskf);
+  static StateEstimator stateestimator(eskf, imu_stream, flow_stream);
   stateestimator.latest_state = eskf.nominal;
 
   PPMCommand cmd_raw{};
@@ -135,9 +142,9 @@ void app(void) {
 
   while (1) {
   
-    // feed sensors to estimator
-    stateestimator.feed_imustream(imu);
-    stateestimator.feed_flowstream(flow);
+    // feed sensors to the streams
+    copy_to_stream(imu, imu_stream);
+    copy_to_stream(flow, flow_stream);
 
     stateestimator.step_eskf();
     stateestimator.step_predictor();
