@@ -47,15 +47,18 @@ void HAL_SPI_ErrorCallback(SPI_HandleTypeDef *hspi) {
 
 
 extern "C" void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size) {
-  /// called when MTF02 flow UART has new byte
+  /// called when MTF02 flow UART goes idle / buffer (half) full
   if (flow_driver_p && huart == &huart1) {
     flow_driver_p->handle_uart_dma_int(Size);
   }
 
-  /// called when PPM receiver UART has new byte
+  /// called when PPM receiver UART goes idle / buffer (half) full
   if (radio_p && huart == &huart2) {
     radio_p->handle_uart_dma_int(Size);
   }
+
+  /// called when RPi received goes idle / buffer (half) full
+  
 }
 
 volatile uint32_t radio_uart_errors = 0; // DEBUG

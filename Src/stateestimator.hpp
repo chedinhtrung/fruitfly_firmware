@@ -89,9 +89,8 @@ public:
         eskf.correct_flow(flow_sample.data.payload);
         eskf.correct_range(flow_sample.data.payload);
 
-        /// predictor must rebuild from the corrected delayed state.
-        /// Only flagged here: several corrections in one call -> one replay
-        pred_rewind_pending = true;
+        /// predictor must rebuild from the corrected delayed state
+        request_rewind();
         eskf_flow_seq += 1;
       }
       // add other measurements here

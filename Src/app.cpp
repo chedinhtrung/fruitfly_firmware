@@ -35,6 +35,7 @@ extern ReceiverHw radio_hw;
 RPi* pi_p = nullptr;
 extern RPiHw pi_hw;
 
+// static: holds ~8 KB of sample buffers, keep it off the stack
 static Stream<ImuData, 256> imu_stream;
 static Stream<MTF02Data, 16> flow_stream;
 
@@ -114,7 +115,6 @@ void app(void) {
   }
   eskf.setup(imu_data.accel);
 
-  // static: holds ~8 KB of sample buffers, keep it off the stack
   static StateEstimator stateestimator(eskf, imu_stream, flow_stream);
   stateestimator.latest_state = eskf.nominal;
 
@@ -146,6 +146,7 @@ void app(void) {
     copy_to_stream(imu, imu_stream);
     copy_to_stream(flow, flow_stream);
 
+    // state estimator feeds eskf by reading from the stream
     stateestimator.step_eskf();
     stateestimator.step_predictor();
 

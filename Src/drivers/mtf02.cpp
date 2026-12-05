@@ -11,6 +11,7 @@ MTF02::MTF02(OpticalFlowHw hw) { hw_ = hw; }
 bool MTF02::setup() {
   last_ = 0;
   reset_parser();
+  // hand my buffer to DMA
   return HAL_UARTEx_ReceiveToIdle_DMA(hw_.huart, rx_circ_, sizeof(rx_circ_)) ==
          HAL_OK;
 }

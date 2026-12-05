@@ -1,11 +1,11 @@
-/// A Stream is a buffer with multiple readers
-/// but only one writer. It is not designed to be interrupt safe
-/// but accessed synchronously in a main loop.
-/// If you read too slow, you will simply loose data.
 #pragma once
 #include "main.h"
 #include "masterclock.h"
 
+/// A Stream is a buffer with multiple readers
+/// but only one writer. It is not designed to be interrupt safe
+/// but accessed synchronously in a main loop.
+/// If you read too slow, you will simply loose data.
 template <typename T, uint32_t N> class Stream {
   static_assert((N & (N - 1)) == 0, "N must be a power of two");
   T buf[N];
