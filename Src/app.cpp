@@ -10,6 +10,7 @@
 #include "main.h"
 #include "masterclock.h"
 #include "mathutils.hpp"
+#include "message_helpers.hpp"
 #include "motor_device.hpp"
 #include "motors.hpp"
 #include "mtf02.hpp"
@@ -17,10 +18,10 @@
 #include "pid.hpp"
 #include "rc_mapping.hpp"
 #include "receiver.hpp"
+#include "rpi.hpp"
 #include "shared_types.hpp"
 #include "stateestimator.hpp"
 #include "statemachine.hpp"
-#include "rpi.hpp"
 
 // Set once the driver is constructed; ISRs ignore events until then.
 ICM42688 *imu_driver_p = nullptr;
@@ -32,7 +33,7 @@ extern OpticalFlowHw flow_hw;
 PPMReceiver *radio_p = nullptr;
 extern ReceiverHw radio_hw;
 
-RPi* pi_p = nullptr;
+RPi *pi_p = nullptr;
 extern RPiHw pi_hw;
 
 // static: holds ~8 KB of sample buffers, keep it off the stack
@@ -109,6 +110,9 @@ void app(void) {
   static MotorDevice motor_device(motors);
   motor_device.write(0.0f, 0.0f, 0.0f, 0.0f);
 
+  static RPi pi(pi_hw);
+  pi_p = &pi;
+
   ImuData imu_data{};
   imu.refresh();
   while (!imu.read(imu_data)) {
@@ -141,7 +145,7 @@ void app(void) {
   uint32_t last_control = micros();
 
   while (1) {
-  
+
     // feed sensors to the streams
     copy_to_stream(imu, imu_stream);
     copy_to_stream(flow, flow_stream);
@@ -160,6 +164,16 @@ void app(void) {
       rpy_cmd = to_anglemode(cmd_raw);
       pilot_vxyz_cmd = to_vxyz_mode(cmd_raw);
     }
+
+    /// logging
+    pi.write(imu_stream, RPiMessageType::RAW_IMU);
+    if (pi.msg_due(RPiMessageType::ESKF_STATE)) {
+      ESKFStatePayload payload =
+          pack(eskf.nominal, eskf.last_imu_timestamp, eskf.h_terrain);
+      pi.write(payload, RPiMessageType::ESKF_STATE);
+    }
+
+    pi.transmit();
 
     // control at fixed LOOP_HZ (PIDs assume constant DT)
     uint32_t now = micros();
@@ -258,8 +272,8 @@ void app(void) {
           compute_angle_target_from_cmd(state, rpy_cmd, control_vxyz_cmd);
     }
 
-    MotorAdjust m_adjust =
-        atti_stabilizer.compute_rpy_adjust(state.q, angle_target, imu_data.gyro);
+    MotorAdjust m_adjust = atti_stabilizer.compute_rpy_adjust(
+        state.q, angle_target, imu_data.gyro);
 
     // throttle computation
     float throttle = 0.0f;
@@ -280,12 +294,10 @@ void app(void) {
 
     // output to motors
     if (motors_allowed && throttle > 0.1f) {
-      motor_device.write(throttle, m_adjust.yaw, m_adjust.pitch,
-                         m_adjust.roll);
+      motor_device.write(throttle, m_adjust.yaw, m_adjust.pitch, m_adjust.roll);
     } else {
       motor_device.write(0.0f, 0.0f, 0.0f, 0.0f);
       reset_flight_controllers();
     }
-
   }
 }

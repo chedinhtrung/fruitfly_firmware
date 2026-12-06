@@ -4,6 +4,7 @@
 #include "mtf02.hpp"
 #include "receiver.hpp"
 #include "stm32f4xx_hal_uart.h"
+#include "rpi.hpp"
 
 extern ICM42688* imu_driver_p;
 /// imu hardware wiring
@@ -19,6 +20,10 @@ OpticalFlowHw flow_hw{&huart1};
 extern PPMReceiver* radio_p;
 extern UART_HandleTypeDef huart2;
 ReceiverHw radio_hw{&huart2};
+
+extern RPi* pi_p;
+extern UART_HandleTypeDef huart5;
+RPiHw pi_hw{&huart5};
 
 /// route the interrupts to the correct devices
 
@@ -71,5 +76,16 @@ extern "C" void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart) {
   if (radio_p && huart == &huart2) {
     radio_uart_errors++;  // DEBUG: disarm investigation
     radio_p->setup();  // reception was stopped: restart it
+  }
+
+  if (pi_p && huart == &huart5) {
+    pi_p->handle_tx_error(); // no-op unless TX was stopped
+    // TODO: rx recovery (check RxState) once RPi receives
+  }
+}
+
+extern "C" void HAL_UART_TxCpltCallback(UART_HandleTypeDef *huart){
+  if (pi_p && huart == &huart5){
+    pi_p->handle_transmit_cplt();
   }
 }
