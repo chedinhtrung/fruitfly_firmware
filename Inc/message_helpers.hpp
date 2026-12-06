@@ -14,12 +14,20 @@ this header file must be identical between Pi and MCU!
 #include "shared_types.hpp"
 #endif
 
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 
 #ifdef BUILT_ON_PI // Flight computer build script should define this flag
+#define DEG_PER_RAD 57.295779f
+
 struct Vec3 {
   float x, y, z;
+};
+struct Vec3i16 {
+  int16_t x = 0;
+  int16_t y = 0;
+  int16_t z = 0;
 };
 struct Quaternion {
   float x, y, z, w;
@@ -35,13 +43,13 @@ struct NominalState {
 struct ImuData {
   /// accel reading in g
   Vec3 accel;
-  /// gyro reading in dps
+  /// gyro reading in rad/s
   Vec3 gyro;
   uint32_t timestamp;
 };
 
 enum class RPiMessageType : uint8_t {
-  STATE = 0x01,
+  ESKF_STATE = 0x01,
   LABELED_SCALAR = 0x02,
   LABELED_VEC3 = 0x03,
   STRING = 0x04,
@@ -56,6 +64,16 @@ enum class RPiMessageType : uint8_t {
 #endif
 
 #include <math.h>
+
+// both must use the same message headers
+static_assert(sizeof(Vec3i16) == 6, "Vec3i16 wire layout changed");
+static_assert(static_cast<uint8_t>(RPiMessageType::ESKF_STATE) == 0x01 &&
+                  static_cast<uint8_t>(RPiMessageType::LABELED_SCALAR) == 0x02 &&
+                  static_cast<uint8_t>(RPiMessageType::LABELED_VEC3) == 0x03 &&
+                  static_cast<uint8_t>(RPiMessageType::STRING) == 0x04 &&
+                  static_cast<uint8_t>(RPiMessageType::COMMAND) == 0x05 &&
+                  static_cast<uint8_t>(RPiMessageType::RAW_IMU) == 0x06,
+              "RPiMessageType values changed");
 
 constexpr uint8_t ESKF_STATE_PAYLOAD_VERSION = 1;
 constexpr uint8_t RPI_MESSAGE_MAGIC = 0xAA;
@@ -89,7 +107,7 @@ struct __attribute__((packed)) ESKFStatePayload {
   float h_terrain_m = 0.0f;
 };
 
-struct IMUPayload {
+struct __attribute__((packed)) IMUPayload {
   Vec3i16 accel;
   Vec3i16 gyro;
   uint32_t timestamp;
@@ -99,7 +117,7 @@ static_assert(sizeof(ESKFStatePayload) == 46,
               "ESKFStatePayload must stay tightly packed");
 
 static_assert(sizeof(IMUPayload) == 16,
-              "ImuPayload must stay tightly packed");
+              "IMUPayload must stay tightly packed");
 
 struct __attribute__((packed)) LabelledVec3Payload {
   int16_t x_mm = 0;
