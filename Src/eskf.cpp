@@ -106,7 +106,9 @@ NominalStepInfo integrate_nominal(NominalState &s, const ImuData &imu,
   info.R = quatToRotMat(s.q);
 
   const Quaternion &q = s.q;
-  Vec3 a_world = q * info.accel_u * q.T() + GRAVITY_EARTH;
+  Vec3 centrifugal =
+      cross(info.gyro_u, cross(info.gyro_u, R_G_TO_IMU)); // w x w x r
+  Vec3 a_world = q * (info.accel_u - centrifugal) * q.T() + GRAVITY_EARTH;
 
   // Basic IMU sanity gate on raw accel norm in g.
   const float accel_norm_g = sqrtf(dot(imu.accel, imu.accel));
@@ -353,7 +355,7 @@ void ESKF::correct_flow(const MTF02Payload &flowdata) {
   if (last_imu_timestamp == 0)
     return; // no IMU sample since setup()
 
-  if (!flowdata.flow_status){  // invalid flow data
+  if (!flowdata.flow_status) { // invalid flow data
     return;
   }
 
@@ -539,7 +541,7 @@ void ESKF::correct_flow(const MTF02Payload &flowdata) {
 
 void ESKF::correct_range(const MTF02Payload &flowdata) {
 
-  if (!flowdata.dist_status){
+  if (!flowdata.dist_status) {
     return; // invalid status from range sensor
   }
   float rho = flowdata.dist_mm * 1e-3f;
@@ -548,7 +550,7 @@ void ESKF::correct_range(const MTF02Payload &flowdata) {
     return;
   }
 
-  /// TODO: use the strength and status 
+  /// TODO: use the strength and status
 
   BLA::Matrix<3, 3> R_EB = quatToRotMat(nominal.q); // body -> earth
 
