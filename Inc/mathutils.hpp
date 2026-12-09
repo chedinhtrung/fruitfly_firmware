@@ -136,6 +136,10 @@ inline BLA::Matrix<3, 3> hat(const Vec3 &v)
         -v.y, v.x, 0.0f};
 }
 
+inline Vec3 vee(const BLA::Matrix<3, 3> R) {
+  return {-R(1, 2), R(0, 2), -R(0, 1)};
+}
+
 inline BLA::Matrix<3, 3> exp(const Vec3 &u)
 {
     // According to p.18 eq (77) Joan Sola
