@@ -12,7 +12,7 @@
 
 // In reality flow arrives late, often several ms behind the actual velocity
 // This constant needs to be tuned.
-constexpr uint32_t FLOW_DELAY_US = 25000; // 2.5ms
+constexpr uint32_t FLOW_DELAY_US = 40000; // us
 
 class OpticalFlow {
 public:

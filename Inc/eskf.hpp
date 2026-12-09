@@ -46,7 +46,7 @@ private:
     BLA::Matrix<15, 15> P;  // Covariance of the estimation
 
     // accel white noise, m/s^2 / sqrt(Hz)
-    float sigma_an_mps2 = 0.8f;
+    float sigma_an_mps2 = 1.0f;
 
     // gyro white noise, rad/s / sqrt(Hz)
     float sigma_wn_radps = 0.008f;

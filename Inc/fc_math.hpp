@@ -11,6 +11,8 @@ Includes:
 
 */
 
+#include "BasicLinearAlgebra.h"
+#include "ElementStorage.h"
 #include <stdint.h>
 #include <cmath>
 
@@ -59,6 +61,11 @@ struct Vec3 {
   inline Vec3() = default;
   inline Vec3(const Quaternion &q);
   constexpr inline Vec3(float x_, float y_, float z_) : x(x_), y(y_), z(z_){};
+  inline Vec3(const BLA::Matrix<3, 1, float> &v){
+    x = v(0);
+    y = v(1);
+    z = v(2);
+  };
 
   inline Vec3 operator+(const Vec3 &other) const {
     return {x + other.x, y + other.y, z + other.z};
@@ -67,6 +74,8 @@ struct Vec3 {
   inline Vec3 operator-(const Vec3 &other) const {
     return {x - other.x, y - other.y, z - other.z};
   }
+
+  inline Vec3 operator-() const { return {-x, -y, -z}; }
 
   inline Vec3 operator*(float scalar) const {
     return {x * scalar, y * scalar, z * scalar};

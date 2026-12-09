@@ -22,7 +22,7 @@ private:
   static constexpr uint32_t ESKF_TIME_BUDGET = 2000; // us
   uint32_t eskf_epoch = 0;
   static constexpr uint32_t ESKF_DELAY =
-      40000; // us. Adjust as we use GPS or not
+      80000; // us. Adjust as we use GPS or not
 
   const Stream<ImuData, 256> &imu_stream;
   uint32_t eskf_imu_seq = 0;

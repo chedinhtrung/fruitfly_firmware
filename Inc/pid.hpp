@@ -36,9 +36,9 @@ class AttiStabilizer
 {
     // Double loop stabilizer, inner = rate, outer = angle.
 public:
-    PID y_rate_pid = PID(0.0014f, 1e-4f, 1.7e-5f, 0.15f, 0.12f);
-    PID x_rate_pid = PID(0.0014f, 1e-4f, 1.7e-5f, 0.15f, 0.12f);
-    PID z_rate_pid = PID(0.003f, 2e-3f, 0.0f, 0.15f, 0.12f);
+    PID y_rate_pid = PID(0.0015f, 1e-4f, 1.8e-5f, 0.15f, 0.12f);
+    PID x_rate_pid = PID(0.0015f, 1e-4f, 1.8e-5f, 0.15f, 0.12f);
+    PID z_rate_pid = PID(0.0035f, 1e-3f, 0.0f, 0.15f, 0.12f);
 
     MotorAdjust compute_rpy_adjust(Quaternion q, EulerAngle target, Vec3 gyro);
     void reset();
@@ -60,11 +60,11 @@ class VelStabilizer
     // I = degrees of adjustment per m/s times 1s
     // D = degrees of adjustment per m/s per 1s
 
-    PID vx_pid_l1 = PID(12.0f, 5.0f, 3e-1f, 4.0f, 2.0f);
-    PID vy_pid_l1 = PID(12.0f, 5.0f, 3e-1f, 4.0f, 2.0f);
+    PID vx_pid_l1 = PID(18.0f, 2.0f, 2e-1f, 4.0f, 2.0f);
+    PID vy_pid_l1 = PID(18.0f, 2.0f, 2e-1f, 4.0f, 2.0f);
 
-    PID vx_pid_l2 = PID(32.0f, 0.0f, 1e-1f, 4.0f, 5.0f);
-    PID vy_pid_l2 = PID(32.0f, 0.0f, 1e-1f, 4.0f, 5.0f);
+    PID vx_pid_l2 = PID(25.0f, 0.0f, 1e-1f, 4.0f, 5.0f);
+    PID vy_pid_l2 = PID(25.0f, 0.0f, 1e-1f, 4.0f, 5.0f);
 
 public:
     inline float velHoldAuthorityFromHeight(float h_m)
@@ -171,8 +171,8 @@ public:
     bool active = false;
     inline Vec3 vel_from_pos_error(const Vec3 &pos_error)
     {
-        constexpr float HIGH_P = 1.5f;
-        constexpr float LOW_P = 0.5f;
+        constexpr float HIGH_P = 1.8f;
+        constexpr float LOW_P = 1.0f;
         constexpr float EP_THRESHOLD = 0.09f;
         float ep = dot(pos_error, pos_error);
 
