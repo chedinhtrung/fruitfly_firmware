@@ -162,7 +162,7 @@ void ESKF::propagate(const ImuData &imudata) {
   // This mess is doint P = FPF^T + Qx, but optimized for the fact that
   // F is mostly zeroes and I
 
-  const BLA::Matrix<3, 3> Ra_udt = R * skewSymmetric(accel_u) * dt;
+  const BLA::Matrix<3, 3> Ra_udt = R * hat(accel_u) * dt;
 
   const BLA::Matrix<3, 3> Rdt = R * dt;
 
@@ -304,7 +304,7 @@ void ESKF::correct_gravity(const Vec3 &accel) {
   // In reality it also needs ab (accel bias). Suggestion for further
   // improvement Optimized for blockwise update. This mess is doing K = HP(HPH^T
   // + V)⁻1 + KVK^T
-  BLA::Matrix<3, 3> Htheta = skewSymmetric(h);
+  BLA::Matrix<3, 3> Htheta = hat(h);
 
   const float sigma = gravity_direction_sigma / constrain(trust, 0.1f, 1.0f);
 
@@ -437,9 +437,9 @@ void ESKF::correct_flow(const MTF02Payload &flowdata) {
   // construct H = d measure / d error state, refer to doc
   BLA::Matrix<2, 3> Hv = (-1.0f / rho) * S * R_BE;
 
-  BLA::Matrix<2, 3> Htheta = (-1.0f / rho) * S * skewSymmetric(v_G_B);
+  BLA::Matrix<2, 3> Htheta = (-1.0f / rho) * S * hat(v_G_B);
 
-  BLA::Matrix<2, 3> Hwb = (-1.0f / rho) * S * skewSymmetric(r_B);
+  BLA::Matrix<2, 3> Hwb = (-1.0f / rho) * S * hat(r_B);
 
   // Measurement noise
   // angular-rate noise in rad/s

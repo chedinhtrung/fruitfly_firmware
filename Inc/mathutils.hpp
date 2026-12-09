@@ -128,7 +128,7 @@ inline Vec3 eulerRatesToBodyRates(const EulerAngle &attitude,
     return omega_body;
 }
 
-inline BLA::Matrix<3, 3> skewSymmetric(const Vec3 &v)
+inline BLA::Matrix<3, 3> hat(const Vec3 &v)
 {
     return {
         0.0f, -v.z, v.y,
@@ -150,10 +150,10 @@ inline BLA::Matrix<3, 3> exp(const Vec3 &u)
     if (theta < 1e-6f)
     {
         // First-order approximation near zero to avoid numerical instability.
-        return I + skewSymmetric(u);
+        return I + hat(u);
     }
 
-    const BLA::Matrix<3, 3> K = skewSymmetric(u);
+    const BLA::Matrix<3, 3> K = hat(u);
     const float a = sinf(theta) / theta;
     const float b = (1.0f - cosf(theta)) / theta2;
     return I + (a * K) + (b * (K * K));
