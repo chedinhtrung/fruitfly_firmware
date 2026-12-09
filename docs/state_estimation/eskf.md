@@ -86,8 +86,96 @@ with:
 - $w_m$: measured rotation rate by the IMU
 
 ### Error state dynamic 
-Since the error state is zero initially, and gets zeroed immediately after each correction, it does not need to be propagated. However, we still need its Jacobian matrix $F_x$, according to Sola:
+Since the error state is zero initially, and gets zeroed immediately after each correction, it does not need to be propagated. However, we still need its Jacobian matrix $F_x$ for the covariance propagation, according to Sola:
 
+$$
+P \leftarrow F_x\,P\,F_x^\top + Q_x
+$$
+
+Define the named blocks:
+
+- $V_i = \sigma_{a_n}^2\Delta t^2I$
+- $\Theta_i = \sigma_{\omega_n}^2\Delta t^2I$
+- $A_i = \sigma_{a_w}^2\Delta t\,I$
+- $\Omega_i = \sigma_{\omega_w}^2\Delta t\,I$
+
+With error-state ordering
+$
+\delta x =
+[\delta p,\ \delta v,\ \delta \theta,\ \delta a_b,\ \delta \omega_b]^\top,
+$
+the implemented process-noise covariance is
+
+$$
+Q_x =
+\begin{bmatrix}
+0 & 0 & 0 & 0 & 0 \\
+0 & V_i & 0 & 0 & 0 \\
+0 & 0 & \Theta_i & 0 & 0 \\
+0 & 0 & 0 & A_i & 0 \\
+0 & 0 & 0 & 0 & \Omega_i
+\end{bmatrix}
+$$
+
+And 
+
+$$
+F_x =
+\begin{bmatrix}
+I & I\Delta t & 0 & 0 & 0 \\
+0 & I & -R[a_u]_\times\Delta t & -R\Delta t & 0 \\
+0 & 0 & \exp(-[\omega_u]_\times\Delta t) & 0 & -I\Delta t \\
+0 & 0 & 0 & I & 0 \\
+0 & 0 & 0 & 0 & I
+\end{bmatrix}
+$$
+
+This is to replace Joan Sola's $F_i Q_iF_i^T$ in equation (271) because $F_i$ only consists of $I$ on the diagonal. 
+
+Also notice $F_x$ has a lot of 0 and $I$, which means we should optimize it in the code instead of a blind matrix multiplication that does a lot of 1 and 0 multiplication. 
+
+### Correction according to Joan Sola
+For a measurement model linearized in error-state form, the residual is:
+
+$$
+r = z - h(x_t) \approx H \ \delta x + n
+$$
+with $z$ is the measurement, $h(x_t)$ is the measurement model applied to the current state, and $n$ is the noise.
+Following Solà, the error-state Jacobian $H$ is defined as:
+
+$$
+H \;=\; \left.\frac{\partial h}{\partial \delta x}\right|_{x}
+$$
+
+and can be written with chain rule as:
+
+$$
+H = \left.\frac{\partial h}{\partial x}\right|_{\hat{x}}\left.\frac{\partial x}{\partial \delta x}\right|_{\delta x=0} = H_x \cdot X_{\delta x}
+$$
+(look up Joan Sola equation 279-281 on how to calculate $X_{\delta x}$ )
+
+The filter update is:
+
+$$
+K = PH^\top(HPH^\top + V)^{-1} \\ \delta\hat{x} = Kr\\P \leftarrow (I-KH)P(I-KH)^\top + KVK^\top
+$$
+
+(Joseph form, used for improved numerical stability.)
+
+### Error Injection / State Reset
+
+After update, error is injected into the nominal state (Solà reset step):
+
+$$
+p \leftarrow p + \delta p,
+\quad
+v \leftarrow v + \delta v \\ q \leftarrow q \otimes \exp_q(\delta \theta) \\ a_b \leftarrow a_b + \delta a_b,
+\quad
+\omega_b \leftarrow \omega_b + \delta \omega_b
+$$
+
+Then quaternion is normalized.
+Reset is trivial according to Sola.
 
 ### Optical flow correction 
 
@@ -102,4 +190,9 @@ Since the error state is zero initially, and gets zeroed immediately after each 
 
 
 # Delayed Correction
-The ESKF cannot correct measurements that represents a time in the past. Therefore, I deliberately keep the 
+When a flow sensor / a GPS sample comes in, it isnt a measurement of the drone's state right NOW. It is a measurement of a moment in the past.
+The ESKF cannot correct measurementso of the past. Therefore, I deliberately keep a buffer of IMU and flow measurement (and any other measurement). The propagation / update rule is: 
+
+- Only propagate / update the ESKF with an IMU / measurement sample if the sample is at least $D$ old
+
+With $D$ being a constant that I set empirically. The contract is "a measurement received now is measuring the state at most $D$ in the past".
