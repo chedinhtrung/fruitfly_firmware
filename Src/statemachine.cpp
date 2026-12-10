@@ -20,7 +20,6 @@ void StateMachine::update(const PPMCommand &cmd,
     }
 
     // Hard disarm / motor lock.
-    // Your normal lowest stick is around 0.04, while the disarm switch forces 0.
     if (cmd.C3 < 0.005f)
     {
         flightstate = DISARMED;

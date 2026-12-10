@@ -7,10 +7,10 @@
 #include "shared_types.hpp"
 #include "stm32f4xx_hal_tim.h"
 
-BLA::Matrix<4,1,float> GeometricController::compute_normed_thrust(
+BLA::Matrix<4,1,float> GeometricController::compute_forces_torques(
     const Vec3 &xd, const Vec3 &vd, const Vec3 &ad, const Vec3 &b1d,
     const NominalState &state, const Vec3 &omega) {
-  compute_errors(xd, vd, ad, b1d, state);
+  compute_errors(xd, vd, ad, b1d, state, omega);
   Vec3 mge3 = GRAVITY_EARTH * M;
   BLA::Matrix<3, 3, float> R = quatToRotMat(state.q);
   Vec3 Re3(R.Submatrix<3, 1>(0, 2));

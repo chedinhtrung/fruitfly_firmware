@@ -19,7 +19,7 @@ class PIDController {};
 class GeometricController {
 public:
   /// returns f, Mx, My, Mz. Mixing is owned by MotorDevice class
-  BLA::Matrix<4,1> compute_normed_thrust(const Vec3 &xd, const Vec3 &vd,
+  BLA::Matrix<4,1> compute_forces_torques(const Vec3 &xd, const Vec3 &vd,
                                     const Vec3 &ad, const Vec3 &b1d,
                                     const NominalState &state,
                                     const Vec3 &omega);
