@@ -10,13 +10,15 @@ RPi::RPi(RPiHw hw) : hw_(hw) {}
 
 void RPi::transmit() {
   if (busy) {return;}
+  // Claim the buffer BEFORE starting the DMA: TxCplt may fire before
+  // HAL_UART_Transmit_DMA returns, and its busy = false must be the last write.
+  busy = true;
   bool ok = HAL_UART_Transmit_DMA(hw_.huart, tx_buf, buf_idx) == HAL_OK;
   if (!ok){ // if cant DMA transmit, just drop. It should be rare
     buf_idx = 0;
     busy = false;
     return;
-  } 
-  busy = true;
+  }
 }
 
 void RPi::handle_transmit_cplt() { busy = false; buf_idx = 0;}
