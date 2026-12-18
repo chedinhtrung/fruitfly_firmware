@@ -11,3 +11,5 @@
     - But also note we have a junk byte in `RawImuData` before that, because SPI is a byte swapper, and that junk byte is just crap that gets filled in when we send the 1 byte read register command to the IMU. 
     - Also note the 3 padding bytes before the junk byte. They are there to explicitly control where the padding is. We don't want the padding to come after the junk - that is where data goes. So padding has to come before the junk. 
     - This hassle is there because we want to do DMA SPI, and DMA is very dumb copy machine. 
+
+- IMU driver has a method `handle_spi_done`. It is called by `HAL_SPI_TxRxCpltCallback` that fires when the SPI DMA transfer is complete. It "commits" the slot in the ring buffer, meaning it advances the head of the ring buffer one step forward.
