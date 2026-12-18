@@ -1,6 +1,8 @@
 #include "pid.hpp"
 #include "config.hpp"
 #include "mathutils.hpp"
+#include "stm32f4xx_hal.h"
+#include "stm32f4xx_hal_def.h"
 
 PID::PID(float p_term, float i_term, float d_term, float integral_limit, float derivative_limit) {
     P = p_term;
@@ -10,7 +12,7 @@ PID::PID(float p_term, float i_term, float d_term, float integral_limit, float d
     D_LIM = fabsf(derivative_limit);
 }
 
-float PID::calculate(float new_error) {
+float PID::calculate(float new_error, float DT) {
     const float pterm = P * new_error;
 
     // Trapezoidal integration
@@ -35,6 +37,12 @@ void PID::reset() {
 // Computes normalized adjust to motor from body orientation q, euler target (deg), and gyro reading (rad) 
 // Euler target: roll and pitch are absolute angles, yaw is angle rate
 MotorAdjust AttiStabilizer::compute_rpy_adjust(Quaternion q, EulerAngle target, Vec3 gyro){
+    if (last_timestamp == 0) {
+      last_timestamp = HAL_GetTick();
+      return last_;
+    }
+    float DT = (float)(HAL_GetTick() - last_timestamp) * 1e-3f;
+    last_timestamp = HAL_GetTick();
 
     EulerAngle e = quaternionToEuler(q);  
 
@@ -62,9 +70,9 @@ MotorAdjust AttiStabilizer::compute_rpy_adjust(Quaternion q, EulerAngle target, 
     Vec3 body_rate_target = eulerRatesToBodyRates(e, euler_rate_target);
 
     // feed the error to pid
-    float pitchadjust = y_rate_pid.calculate(body_rate_target.y - gyro.y * DEG_PER_RAD);
-    float rolladjust = x_rate_pid.calculate(body_rate_target.x - gyro.x * DEG_PER_RAD);
-    float yawadjust = z_rate_pid.calculate(body_rate_target.z - gyro.z * DEG_PER_RAD);
+    float pitchadjust = y_rate_pid.calculate(body_rate_target.y - gyro.y * DEG_PER_RAD, DT);
+    float rolladjust = x_rate_pid.calculate(body_rate_target.x - gyro.x * DEG_PER_RAD, DT);
+    float yawadjust = z_rate_pid.calculate(body_rate_target.z - gyro.z * DEG_PER_RAD, DT);
     
     return MotorAdjust {
         .yaw = constrain(yawadjust, -0.4f, 0.4f),

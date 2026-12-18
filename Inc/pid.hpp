@@ -4,6 +4,9 @@
 #include "fc_math.hpp"
 #include "mathutils.hpp"
 #include "logging.hpp"
+#include "masterclock.h"
+#include "stm32f4xx_hal.h"
+#include <stdint.h>
 
 struct MotorAdjust
 {
@@ -18,7 +21,7 @@ public:
     PID() = default;
     PID(float p_term, float i_term, float d_term, float i_lim = 0.1f, float d_lim = 0.12f);
 
-    float calculate(float new_error);
+    float calculate(float new_error, float DT);
     void reset();
 
 private:
@@ -35,6 +38,10 @@ private:
 class AttiStabilizer
 {
     // Double loop stabilizer, inner = rate, outer = angle.
+private:
+    uint32_t last_timestamp = 0;
+    MotorAdjust last_ = {};
+
 public:
     PID y_rate_pid = PID(0.0015f, 1e-4f, 1.8e-5f, 0.15f, 0.12f);
     PID x_rate_pid = PID(0.0015f, 1e-4f, 1.8e-5f, 0.15f, 0.12f);
@@ -65,6 +72,10 @@ class VelStabilizer
 
     PID vx_pid_l2 = PID(25.0f, 0.0f, 1e-1f, 4.0f, 5.0f);
     PID vy_pid_l2 = PID(25.0f, 0.0f, 1e-1f, 4.0f, 5.0f);
+
+private:
+    uint32_t last_timestamp = 0;
+    EulerAngle last_ = {0};
 
 public:
     inline float velHoldAuthorityFromHeight(float h_m)
@@ -108,6 +119,13 @@ public:
 
     inline EulerAngle vxy_error_to_angle_target(Vec3 target_v, Vec3 v_error, float yawrate)
     {
+        if (last_timestamp == 0)
+        {
+            last_timestamp = HAL_GetTick();
+            return last_;
+        }
+        float DT = (float)(HAL_GetTick() - last_timestamp) * 1e-3f;
+        last_timestamp = HAL_GetTick();
         constexpr float VEL_DEADBAND = 0.02f;
         constexpr float SWITCH_VEL = 0.20f;
         constexpr float MAX_ANGLE = 30.0f;
@@ -118,11 +136,11 @@ public:
         float ty = constrain(fabsf(v_error.y) / SWITCH_VEL, 0.0f, 1.0f);
         ty = ty * ty * (3 - 2 * ty);
 
-        float pitch_l1 = vx_pid_l1.calculate(v_error.x);
-        float pitch_l2 = vx_pid_l2.calculate(v_error.x);
+        float pitch_l1 = vx_pid_l1.calculate(v_error.x, DT);
+        float pitch_l2 = vx_pid_l2.calculate(v_error.x, DT);
 
-        float roll_l1 = vy_pid_l1.calculate(v_error.y);
-        float roll_l2 = vy_pid_l2.calculate(v_error.y);
+        float roll_l1 = vy_pid_l1.calculate(v_error.y, DT);
+        float roll_l2 = vy_pid_l2.calculate(v_error.y, DT);
 
         float pitch_target = blend(pitch_l1, pitch_l2, tx);
         float roll_target = blend(roll_l1, roll_l2, ty);
@@ -150,11 +168,21 @@ class VzStabilizer
 {
 private:
     PID vz_pid = PID(0.35, 6e-2f, 0.05f, 0.05f, 0.05f);
+    uint32_t last_timestamp = 0;
+    float last_ = 0;
 
 public:
     inline float thrust_adjust_from_vz_error(float vz_error)
     {
-        float adj = vz_pid.calculate(vz_error);
+        if (last_timestamp == 0)
+        {
+            last_timestamp = HAL_GetTick();
+            return last_;
+        }
+        float DT = (float)(HAL_GetTick() - last_timestamp) * 1e-3f;
+        last_timestamp = HAL_GetTick();
+
+        float adj = vz_pid.calculate(vz_error, DT);
         adj = constrain(adj, -0.3f, 0.3f);
         return adj;
     }

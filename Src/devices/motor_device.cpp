@@ -12,11 +12,12 @@ void MotorDevice::write(float throttle, float yaw_adjust, float pitch_adjust, fl
     driver_.set_motor(cmd);
 }
 
-// set motor thrust raw, used by geometric controller
+// set motor thrust, used by geometric controller
 void MotorDevice::write(BLA::Matrix<4,1> fM){
   BLA::Matrix<4, 1, float> thrusts = F2W_Inv * fM; // in Newton
 
   // motor indexing is just a convention
+  // motor cannot do negative thrusts
   driver_.set_motor(MotorThrust{
     constrain(thrusts(1) / MAX_THRUST, 0.0f,1.0f), 
     constrain(thrusts(0) / MAX_THRUST, 0.0f, 1.0f),
