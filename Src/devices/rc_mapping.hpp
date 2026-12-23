@@ -24,15 +24,15 @@ inline RPYCmd to_rpy_cmd(const PPMCommand &cmd) {
 
 inline LoiterCmd to_loiter_cmd(const PPMCommand &cmd) {
   LoiterCmd out;
-  out.vx = (cmd.C2 - 1500.0f) / 1000.0f * 6.0f;
-  out.vy = (cmd.C4 - 1500.0f) / 1000.0f * 6.0f;
+  out.v_heading.x = (cmd.C2 - 1500.0f) / 1000.0f * 6.0f;
+  out.v_heading.y = (cmd.C4 - 1500.0f) / 1000.0f * 6.0f;
   // Negative sign due to up = negative z
-  out.vz = -(cmd.C3 - 1500.0f) / 1000.0f * 2;
+  out.v_heading.z = -(cmd.C3 - 1500.0f) / 1000.0f * 6.0f;
   out.yaw_rate = (cmd.C1 - 1500.0f) / 1000.0f * 70.0f;
 
-  out.vx = constrain(out.vx, -6.0f, 6.0f);
-  out.vy = constrain(out.vy, -6.0f, 6.0f);
-  out.vz = constrain(out.vz, -1.5f, 3.0f);
+  out.v_heading.x = constrain(out.v_heading.x, -6.0f, 6.0f);
+  out.v_heading.y = constrain(out.v_heading.y, -6.0f, 6.0f);
+  out.v_heading.z = constrain(out.v_heading.z, -1.5f, 3.0f);
   out.yaw_rate = constrain(out.yaw_rate, -35.0f, 35.0f);
   return out;
 }

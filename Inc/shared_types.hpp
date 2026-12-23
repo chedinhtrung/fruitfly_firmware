@@ -101,9 +101,9 @@ struct RPYCmd
 /// Pilot command for loiter mode (velocity with position lock).
 struct LoiterCmd
 {
-    float vx = 0.0f;       // m/s
-    float vy = 0.0f;       // m/s
-    float vz = 0.0f;       // m/s, negative = up
+    /// m/s, x = forward, y = right, z = down. Yaw-aligned, not earth frame:
+    /// rotate by yaw before using as SetPoint::vd.
+    Vec3 v_heading;
     float yaw_rate = 0.0f; // deg/s
 };
 
