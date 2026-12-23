@@ -44,7 +44,7 @@ inline const BLA::Matrix<4,4> F2W_Inv = BLA::Inverse(F2W);
 
 constexpr float HOVER_THRUST_NORMED = 0.45f;
 
-inline const float MAX_THRUST = M * G_EARTH_MPS2 / HOVER_THRUST_NORMED;
+inline const float MAX_THRUST = M * G_EARTH_MPS2 / (4*HOVER_THRUST_NORMED);
 
 #define MW_BETA 0.08f
 
