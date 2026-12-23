@@ -81,7 +81,7 @@ public:
       }
 
       /// for each measurement
-      /// correct if they come before imu
+      /// correct using the latest sample before the current IMU sample
       bool flow_due =
           get_latest_before(flow_stream, imu_sample.timestamp, eskf_flow_seq);
       if (flow_due) {
