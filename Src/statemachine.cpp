@@ -1,16 +1,16 @@
 #include "statemachine.hpp"
 
-void StateMachine::update(const PPMCommand &cmd,
+void StateMachine::update(const RPYCmd &cmd,
+                          float mode_channel_us,
                           const NominalState &state,
                           float h_terrain,
                           bool new_valid_cmd)
 {
-    // Channel 6 remains in raw PPM microseconds after command conversion.
-    if (cmd.C6 < 1450.0f)
+    if (mode_channel_us < 1450.0f)
     {
         flightmode = VXYZ;
     }
-    else if (cmd.C6 > 1550.0f)
+    else if (mode_channel_us > 1550.0f)
     {
         flightmode = ANGLE;
     }
@@ -20,7 +20,7 @@ void StateMachine::update(const PPMCommand &cmd,
     }
 
     // Hard disarm / motor lock.
-    if (cmd.C3 < 0.005f)
+    if (cmd.throttle < 0.005f)
     {
         flightstate = DISARMED;
         return;
@@ -42,14 +42,14 @@ void StateMachine::update(const PPMCommand &cmd,
 
     const bool takeoff_detected =
         height_agl > TAKEOFF_HEIGHT_AGL_M &&
-        cmd.C3 > TAKEOFF_THROTTLE_INTENT;
+        cmd.throttle > TAKEOFF_THROTTLE_INTENT;
 
     const bool landing_requested =
-        cmd.C3 < LAND_STICK_LOW &&
+        cmd.throttle < LAND_STICK_LOW &&
         height_agl < LAND_HEIGHT_AGL_M;
 
     const bool landing_cancel_requested =
-        cmd.C3 > LAND_CANCEL_STICK;
+        cmd.throttle > LAND_CANCEL_STICK;
 
     const bool vz_stopped =
         fabsf(state.v.z) < LAND_VZ_STOPPED_MPS;
@@ -58,9 +58,9 @@ void StateMachine::update(const PPMCommand &cmd,
     {
     case DISARMED:
         // Require a fresh low-stick frame after throttle cut is released.
-        // C3 is normalized: 0.005..0.07 corresponds to 1005..1070 us.
+        // Throttle is normalized: 0.005..0.07 corresponds to 1005..1070 us.
         // The hard-disarm check above excludes throttle-cut frames.
-        if (new_valid_cmd && cmd.C3 >= 0.005f && cmd.C3 <= 0.07f)
+        if (new_valid_cmd && cmd.throttle >= 0.005f && cmd.throttle <= 0.07f)
         {
             flightstate = ARMED;
         }
@@ -102,7 +102,7 @@ void StateMachine::update(const PPMCommand &cmd,
 
         // If low stick persists and vertical speed is stopped,
         // declare landed after 10 iterations.
-        if (cmd.C3 < LAND_STICK_LOW && vz_stopped && height_agl < LAND_HEIGHT_AGL_M)
+        if (cmd.throttle < LAND_STICK_LOW && vz_stopped && height_agl < LAND_HEIGHT_AGL_M)
         {
             if (landed_counter < LAND_STOPPED_COUNT_NEEDED)
             {

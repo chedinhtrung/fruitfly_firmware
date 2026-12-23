@@ -25,7 +25,9 @@ class StateMachine {
         FlightState flightstate = DISARMED;
     
     public: 
-        void update(const PPMCommand& cmd, const NominalState& state, float h_terrain,
+        /// mode_channel_us: raw flight mode switch channel (C6), microseconds
+        void update(const RPYCmd& cmd, float mode_channel_us,
+                    const NominalState& state, float h_terrain,
                     bool new_valid_cmd);
         inline FlightState get_flightstate(){return flightstate;}
         inline FlightMode get_flightmode(){return flightmode;}

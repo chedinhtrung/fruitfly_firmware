@@ -73,6 +73,7 @@ struct BaroData {
     uint32_t timestamp;
 };
 
+/// Raw receiver channels in microseconds, as they come off the wire.
 struct PPMCommand
 {
     float C1 = 1500.0f;
@@ -86,6 +87,24 @@ struct PPMCommand
     float C9 = 1000.0f;
     float C10 = 1000.0f;
     uint32_t timestamp;
+};
+
+/// Pilot command for atti mode.
+struct RPYCmd
+{
+    float roll = 0.0f;     // deg
+    float pitch = 0.0f;    // deg
+    float yaw_rate = 0.0f; // deg/s
+    float throttle = 0.0f; // 0..1
+};
+
+/// Pilot command for loiter mode (velocity with position lock).
+struct LoiterCmd
+{
+    float vx = 0.0f;       // m/s
+    float vy = 0.0f;       // m/s
+    float vz = 0.0f;       // m/s, negative = up
+    float yaw_rate = 0.0f; // deg/s
 };
 
 struct __attribute__((packed)) IBusFrame

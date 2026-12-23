@@ -1,52 +1,39 @@
 #ifndef DEVICE_RC_MAPPING_H
 #define DEVICE_RC_MAPPING_H
 
-// Ported verbatim from FlightControllerNanoV2 Receiver::to_anglemode / to_vxyz_mode.
+// Scaling ported from FlightControllerNanoV2 Receiver::to_anglemode / to_vxyz_mode.
 // Input: raw iBUS channel values in microseconds.
+// Sticks: C1 = yaw, C2 = pitch / vx, C3 = throttle / vz, C4 = roll / vy.
 
 #include "mathutils.hpp"
 #include "shared_types.hpp"
 
-inline PPMCommand to_anglemode(const PPMCommand &cmd) {
-  // Convert controller input to desired angle in degrees
-  PPMCommand out;
-  // aux channel for flight mode selection
-  out.C6 = cmd.C6;
+inline RPYCmd to_rpy_cmd(const PPMCommand &cmd) {
+  RPYCmd out;
+  out.roll = (cmd.C4 - 1500.0f) / 1000.0f * 70.0f;
+  out.pitch = (-cmd.C2 + 1500.0f) / 1000.0f * 70.0f;
+  out.yaw_rate = (cmd.C1 - 1500.0f) / 1000.0f * 70.0f;
+  out.throttle = (cmd.C3 - 1000.0f) / 1000.0f;
 
-  out.C2 = (-cmd.C2 + 1500.0f) / 1000.0f * 70.0f;
-  out.C4 = (cmd.C4 - 1500.0f) / 1000.0f * 70.0f;
-  out.C1 = (cmd.C1 - 1500.0f) / 1000.0f * 70.0f;
-
-  // Throttle in 0 -- 1
-  out.C3 = (cmd.C3 - 1000.0f) / 1000.0f;
-  out.C3 = constrain(out.C3, 0.0f, 1.0f);
-
-  out.C2 = constrain(out.C2, -35.0f, 35.0f); // pitch (deg)
-  out.C4 = constrain(out.C4, -35.0f, 35.0f); // roll (deg)
-  out.C1 = constrain(out.C1, -35.0f, 35.0f); // yaw rate (deg/s)
-
-  out.C5 = (cmd.C5 - 1000.0f) / 1000.0f * 180.0f;
-  out.C5 = constrain(out.C5, 0.0f, 180.0f);
+  out.roll = constrain(out.roll, -35.0f, 35.0f);
+  out.pitch = constrain(out.pitch, -35.0f, 35.0f);
+  out.yaw_rate = constrain(out.yaw_rate, -35.0f, 35.0f);
+  out.throttle = constrain(out.throttle, 0.0f, 1.0f);
   return out;
 }
 
-inline PPMCommand to_vxyz_mode(const PPMCommand &cmd) {
-  PPMCommand out;
-  out.C6 = cmd.C6;
-  out.C2 = (cmd.C2 - 1500.0f) / 1000.0f * 6.0f;
-  out.C4 = (cmd.C4 - 1500.0f) / 1000.0f * 6.0f;
-  out.C1 = (cmd.C1 - 1500.0f) / 1000.0f * 70; // -35 -> 35
-
+inline LoiterCmd to_loiter_cmd(const PPMCommand &cmd) {
+  LoiterCmd out;
+  out.vx = (cmd.C2 - 1500.0f) / 1000.0f * 6.0f;
+  out.vy = (cmd.C4 - 1500.0f) / 1000.0f * 6.0f;
   // Negative sign due to up = negative z
-  out.C3 = -(cmd.C3 - 1500.0f) / 1000.0f * 2;
-  out.C3 = constrain(out.C3, -1.0f, 1.0f); // vz (m/s)
+  out.vz = -(cmd.C3 - 1500.0f) / 1000.0f * 2;
+  out.yaw_rate = (cmd.C1 - 1500.0f) / 1000.0f * 70.0f;
 
-  out.C2 = constrain(out.C2, -6.0f, 6.0f);   // vx
-  out.C4 = constrain(out.C4, -6.0f, 6.0f);   // vy
-  out.C1 = constrain(out.C1, -35.0f, 35.0f); // yaw rate (deg/s)
-
-  out.C5 = (cmd.C5 - 1000.0f) / 1000.0f * 180.0f;
-  out.C5 = constrain(out.C5, 0.0f, 180.0f);
+  out.vx = constrain(out.vx, -6.0f, 6.0f);
+  out.vy = constrain(out.vy, -6.0f, 6.0f);
+  out.vz = constrain(out.vz, -1.5f, 3.0f);
+  out.yaw_rate = constrain(out.yaw_rate, -35.0f, 35.0f);
   return out;
 }
 

@@ -55,7 +55,7 @@ class PilotTrajectoryGenerator
   private: 
     
   public:
-    SetPoint setpoint_from_cmd(const PPMCommand &vxyz_cmd, const NominalState &state);
+    SetPoint setpoint_from_cmd(const LoiterCmd &cmd, const NominalState &state);
 };
 
 class AutoPilotTrajectoryGenerator {

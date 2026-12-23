@@ -86,8 +86,8 @@ void app(void) {
   stateestimator.latest_state = eskf.nominal;
 
   PPMCommand cmd_raw{};
-  PPMCommand rpy_cmd{};        // angle-mode mapping (throttle 0..1)
-  PPMCommand pilot_vxyz_cmd{}; // velocity-mode mapping
+  RPYCmd rpy_cmd{};       // atti mode
+  LoiterCmd loiter_cmd{}; // loiter mode
 
   // Safety lock: start the loop only after a valid frame with throttle low.
   bool setup_lock = true;
@@ -97,8 +97,8 @@ void app(void) {
       valid_frame = true;
     }
     if (valid_frame) {
-      rpy_cmd = to_anglemode(cmd_raw);
-      pilot_vxyz_cmd = to_vxyz_mode(cmd_raw);
+      rpy_cmd = to_rpy_cmd(cmd_raw);
+      loiter_cmd = to_loiter_cmd(cmd_raw);
       setup_lock = cmd_raw.C3 > 1050.0f;
     }
   } while (setup_lock);
@@ -123,8 +123,8 @@ void app(void) {
     }
     if (new_cmd) {
       // IMPORTANT: forgetting this will cause drone to fly away
-      rpy_cmd = to_anglemode(cmd_raw);
-      pilot_vxyz_cmd = to_vxyz_mode(cmd_raw);
+      rpy_cmd = to_rpy_cmd(cmd_raw);
+      loiter_cmd = to_loiter_cmd(cmd_raw);
     }
 
     uint32_t now = micros();
@@ -132,7 +132,7 @@ void app(void) {
     // disarms).
     constexpr uint32_t RC_TIMEOUT_US = 300000;
     if (now - cmd_raw.timestamp > RC_TIMEOUT_US) {
-      rpy_cmd.C3 = 0.0f;
+      rpy_cmd.throttle = 0.0f;
     }
     
     // Control acts on the current state, never on the delayed eskf.nominal.
@@ -142,7 +142,7 @@ void app(void) {
     stateestimator.newest_imu(newest_imu_sample);
 
     // state machine uses rpy cmd for thrust 0-1
-    statemachine.update(rpy_cmd, state, eskf.h_terrain, new_cmd);
+    statemachine.update(rpy_cmd, cmd_raw.C6, state, eskf.h_terrain, new_cmd);
 
     FlightState flightstate = statemachine.get_flightstate();
 
@@ -160,7 +160,7 @@ void app(void) {
       goto logging;
     }
 
-    if (!motors_allowed || rpy_cmd.C3 < 0.1f) {
+    if (!motors_allowed || rpy_cmd.throttle < 0.1f) {
       motor_device.write(0.0f, 0.0f, 0.0f, 0.0f);
       reset_flight_controllers();
       goto logging;
@@ -168,10 +168,10 @@ void app(void) {
 
     // manual thrust and throttle mode
     if (manual_attitude && manual_throttle) {
-      EulerAngle angle_target{rpy_cmd.C1, rpy_cmd.C2, rpy_cmd.C4};
+      EulerAngle angle_target{rpy_cmd.yaw_rate, rpy_cmd.pitch, rpy_cmd.roll};
       MotorAdjust m_adjust = atti_controller.compute_rpy_adjust(
           state.q, angle_target, newest_imu_sample.gyro);
-      motor_device.write(rpy_cmd.C3, m_adjust.yaw, m_adjust.pitch,
+      motor_device.write(rpy_cmd.throttle, m_adjust.yaw, m_adjust.pitch,
                          m_adjust.roll);
       goto logging;
     }
@@ -186,7 +186,7 @@ void app(void) {
                                                       newest_imu_sample.gyro);
 
       // output to motors
-      if (motors_allowed && rpy_cmd.C3 > 0.1f) {
+      if (motors_allowed && rpy_cmd.throttle > 0.1f) {
         motor_device.write(fM);
       } else {
         motor_device.write(0.0f, 0.0f, 0.0f, 0.0f);
