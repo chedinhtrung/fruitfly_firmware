@@ -14,13 +14,15 @@ This is a declaration of what each controller is only
 
 */
 
-class PIDController {};
+struct SetPoint {
+  Vec3 xd, vd, ad, b1d, dot_b1d;
+  uint32_t timestamp;
+};
 
 class GeometricController {
 public:
   /// returns f, Mx, My, Mz. Mixing is owned by MotorDevice class
-  BLA::Matrix<4,1> compute_forces_torques(const Vec3 &xd, const Vec3 &vd,
-                                    const Vec3 &ad, const Vec3 &b1d,
+  BLA::Matrix<4,1> compute_forces_torques(const SetPoint &sp,
                                     const NominalState &state,
                                     const Vec3 &omega);
 
@@ -38,9 +40,24 @@ private:
   Vec3 er;
   Vec3 eomega;
   /// compute and cache the errors
-  void compute_errors(const Vec3 &xd, const Vec3 &vd, const Vec3 &ad,
-                      const Vec3 &b1d, const NominalState &state, const Vec3 &omega);
+  void compute_errors(const SetPoint &sp, const NominalState &state, const Vec3 &omega);
 
   /// compute b3d from desired accel and computed errors
   Vec3 compute_b3d(const Vec3 &ad);
+};
+
+/*
+A trajectory generator is anything that generates set point based on current state
+*/
+
+class PilotTrajectoryGenerator 
+{
+  private: 
+    
+  public:
+    SetPoint setpoint_from_cmd(const PPMCommand &vxyz_cmd, const NominalState &state);
+};
+
+class AutoPilotTrajectoryGenerator {
+
 };
