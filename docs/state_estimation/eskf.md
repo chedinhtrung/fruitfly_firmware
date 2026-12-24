@@ -196,3 +196,37 @@ The ESKF cannot correct measurementso of the past. Therefore, I deliberately kee
 - Only propagate / update the ESKF with an IMU / measurement sample if the sample is at least $D$ old
 
 With $D$ being a constant that I set empirically. The contract is "a measurement received now is measuring the state at most $D$ in the past".
+
+# False heading corrections (EKF issue)
+Symptom: in fast descents the drone turned by up to 90° and never turned back. The likely cause is a wrong heading estimate, which the controller then follows. 
+
+There is no magnetometer, so nothing measures heading. Flow and range cant see it either: if the estimated heading is wrong, the estimated earth-frame velocity is rotated by the same angle, and the two cancel in $_bv = R^T v$. For a heading error $\psi$ about the earth vertical $\hat z$, the error state is
+
+$$
+\delta\theta = \psi R^\top \hat z, \quad \delta v = \psi\,(\hat z \times v)
+$$
+
+and the predicted flow does not change:
+
+$$
+H_v\,\delta v + H_\theta\,\delta\theta = 0
+$$
+
+Why the filter gets it wrong: the link between $\delta v$ and $\delta\theta$ is stored in $P$, built up from past velocity estimates. A correction moves $v$ from $v_1$ to $v_2$ without rebuilding that link, but the next $H_\theta$ uses $v_2$. The terms no longer cancel, and what is left is roughly
+
+$$
+\frac{|v_2 - v_1|}{\rho}\,\psi
+$$
+
+The filter takes this as heading information and puts part of each flow mismatch on heading. Range has no direct heading term, but it still moves heading through the correlations in $P$. A wrong velocity correction is fixed by the next flow samples. A wrong heading correction is never fixed, so it adds up.
+
+**Fix:** `remove_heading_correction()` removes the part of $\delta\theta$ and $\delta\omega_b$ about the earth vertical before injection, for flow and range. With $u = R^\top \hat z$:
+
+$$
+\delta\theta \leftarrow \delta\theta - u\,(u^\top\delta\theta), \quad
+\delta\omega_b \leftarrow \delta\omega_b - u\,(u^\top\delta\omega_b)
+$$
+
+Zeroing only $\delta\theta_z$ is not enough, because body $z$ is only vertical when the drone is level.
+
+The more complete solution is an observability-constrained EKF, which corrects the Jacobians instead of the result.

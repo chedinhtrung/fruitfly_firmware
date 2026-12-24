@@ -348,6 +348,15 @@ void ESKF::correct_gravity(const Vec3 &accel) {
   inject(e);
 }
 
+// Flow and range cannot observe heading, but linearization errors let some
+// heading correction through. Drop the part about the world vertical.
+// See "False heading corrections" in docs/state_estimation/eskf.md
+static void remove_heading_correction(ErrorState &e, const Quaternion &q) {
+  const Vec3 vertical_B = q.T() * Vec3{0.0f, 0.0f, 1.0f} * q;
+  e.dtheta += vertical_B * -dot(e.dtheta, vertical_B);
+  e.dwb += vertical_B * -dot(e.dwb, vertical_B);
+}
+
 void ESKF::correct_flow(const MTF02Payload &flowdata) {
   // Refer to the flow observation in the docs
 
@@ -536,6 +545,7 @@ void ESKF::correct_flow(const MTF02Payload &flowdata) {
   // e.dwb = Vec3{0, 0, 0};    // temporary gate disallow update gyro bias
   //  e.dtheta = Vec3{0, 0, 0}; // temporary gate disallow update angle
 
+  remove_heading_correction(e, nominal.q);
   inject(e);
 }
 
@@ -674,6 +684,7 @@ void ESKF::correct_range(const MTF02Payload &flowdata) {
   // e.dab = Vec3{0.0f, 0.0f, 0.0f};
   // e.dwb = Vec3{0.0f, 0.0f, 0.0f};
 
+  remove_heading_correction(e, nominal.q);
   inject(e);
 }
 
