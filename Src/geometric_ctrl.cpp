@@ -22,7 +22,8 @@ BLA::Matrix<4, 1, float> GeometricController::compute_forces_torques(
   Vec3 Re3(R.Submatrix<3, 1>(0, 2));
 
   float f = dot(desired_force(ad), Re3);
-
+  
+  // introduced kalpha: angle rate damper 
   Vec3 M = -kr * er - komega * eomega - kalpha * alpha +
            cross(omega, (J * omega)); // no Omega_d term for now
   M.z = constrain(M.z, -MAX_YAW_TORQUE, MAX_YAW_TORQUE);

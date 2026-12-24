@@ -32,15 +32,15 @@ public:
 
 private:
   // Tune in progress. Relative to what the AttiStabilizer gains convert to:
-  // roll/pitch kr about 107%, komega about 80%, yaw komega 100%. z matches
+  // roll/pitch kr about 133%, komega about 80%, yaw komega 100%. z matches
   // AltHold + VzStabilizer P gains.
-  static constexpr Vec3 kx = {1.5f, 1.5f, 5.5f};          // N per m
-  static constexpr Vec3 kv = {1.0f, 1.0f, 2.2f};          // N per m/s
-  static constexpr Vec3 kr = {0.32f, 0.27f, 0.07f};     // Nm per rad
+  static constexpr Vec3 kx = {2.0f, 2.0f, 5.5f};          // N per m
+  static constexpr Vec3 kv = {1.1f, 1.1f, 2.2f};          // N per m/s
+  static constexpr Vec3 kr = {0.40f, 0.335f, 0.05f};     // Nm per rad
   static constexpr Vec3 komega = {0.04f, 0.034f, 0.0125f}; // Nm per rad/s
 
   // Rate damping lead, not in the paper: compensates motor lag
-  static constexpr Vec3 kalpha = {0.00041f, 0.00035f, 0.0f}; // Nm per rad/s^2
+  static constexpr Vec3 kalpha = {0.00060f, 0.00051f, 0.0f}; // Nm per rad/s^2
   static constexpr float ALPHA_LPF_TAU_S = 0.0027f;          // ~60 Hz
 
   // Nm, same as the +-0.4 throttle limit in AttiStabilizer. More would push
