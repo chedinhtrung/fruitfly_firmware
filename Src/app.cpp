@@ -46,11 +46,14 @@ static ESKF eskf;
 static StateMachine statemachine;
 
 // upgrade to geometric controller instead of euler pid
-static GeometricController geo_controller;
+static PilotController pilot_controller;
 // fallback / takeoff attitude controller
 static AttiStabilizer atti_controller;
 
-static void reset_flight_controllers() { atti_controller.reset(); }
+static void reset_flight_controllers() { 
+  atti_controller.reset(); 
+  pilot_controller.reset();
+}
 
 void app(void) {
   // Constructed here (not at file scope) so they run after HAL_Init,
@@ -154,13 +157,14 @@ void app(void) {
     /// lock position on gnd
     if (flightstate == DISARMED) {
       // modifies the delayed eskf state: latest_state must rebuild from it
+      motor_device.write(0.0f, 0.0f, 0.0f, 0.0f);
       eskf.reset_zero_vxy(0.01f);
       stateestimator.request_rewind();
       reset_flight_controllers();
       goto logging;
     }
 
-    if (!motors_allowed || rpy_cmd.throttle < 0.1f) {
+    if (!motors_allowed) {
       motor_device.write(0.0f, 0.0f, 0.0f, 0.0f);
       reset_flight_controllers();
       goto logging;
@@ -168,6 +172,7 @@ void app(void) {
 
     // manual thrust and throttle mode
     if (manual_attitude && manual_throttle) {
+      pilot_controller.reset();
       EulerAngle angle_target{rpy_cmd.yaw_rate, rpy_cmd.pitch, rpy_cmd.roll};
       MotorAdjust m_adjust = atti_controller.compute_rpy_adjust(
           state.q, angle_target, newest_imu_sample.gyro);
@@ -182,11 +187,11 @@ void app(void) {
       // handles velocity versus position lock
       SetPoint sp;
       // geometric controller
-      auto fM = geo_controller.compute_forces_torques(sp, state,
+      auto fM = pilot_controller.compute_forces_torques(loiter_cmd, state,
                                                       newest_imu_sample.gyro);
 
       // output to motors
-      if (motors_allowed && rpy_cmd.throttle > 0.1f) {
+      if (motors_allowed) {
         motor_device.write(fM);
       } else {
         motor_device.write(0.0f, 0.0f, 0.0f, 0.0f);
