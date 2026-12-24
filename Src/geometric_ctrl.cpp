@@ -16,16 +16,16 @@ BLA::Matrix<4, 1, float> GeometricController::compute_forces_torques(
   const Vec3 &b1d = sp.b1d;
 
   compute_linear_errors(sp, state);
-  compute_angular_errors(ex, ev, b1d, ad, state, omega);
-  Vec3 mge3 = GRAVITY_EARTH * M;
+  compute_angular_errors(ex, ev, b1d, sp.dot_b1d, ad, state, omega);
+  update_alpha(omega);
   BLA::Matrix<3, 3, float> R = quatToRotMat(state.q);
   Vec3 Re3(R.Submatrix<3, 1>(0, 2));
 
-  float f = dot(-(-kx * ex - kv * ev - mge3 + ad * M), Re3);
+  float f = dot(desired_force(ad), Re3);
 
-  // TODO: extend to partially compute Omega_d from dot_b1d
-  Vec3 M = -kr * er - komega * eomega +
+  Vec3 M = -kr * er - komega * eomega - kalpha * alpha +
            cross(omega, (J * omega)); // no Omega_d term for now
+  M.z = constrain(M.z, -MAX_YAW_TORQUE, MAX_YAW_TORQUE);
 
   return BLA::Matrix<4, 1, float>{f, M.x, M.y, M.z};
 }
@@ -41,7 +41,8 @@ void GeometricController::compute_linear_errors(const SetPoint &sp,
 /// compute angular errors from position error, velocity error, set accel,
 /// desired heading, state and current angular rate
 void GeometricController::compute_angular_errors(
-    const Vec3 &ex_, const Vec3 &ev_, const Vec3 &b1d_, const Vec3 &ad_,
+    const Vec3 &ex_, const Vec3 &ev_, const Vec3 &b1d_, const Vec3 &dot_b1d_,
+    const Vec3 &ad_,
     const NominalState &state, const Vec3 &omega) {
   BLA::Matrix<3, 3> R = quatToRotMat(state.q); // body -> earth
   Vec3 b3d = compute_b3d(ad_);
@@ -51,19 +52,49 @@ void GeometricController::compute_angular_errors(
                        b3d.y,  b1dp.z, b2d.z, b3d.z};
 
   er = vee((~Rd * R - ~R * Rd)) * 0.5f;
-  // TODO: extend to use setpoint's dot_b1d to get part of Omega_d
-  eomega = omega;
+  // Desired yaw rate from b1d x dot_b1d, about earth z. The roll/pitch part of
+  // Omega_d is still taken as zero.
+  const Vec3 omega_d_earth{0.0f, 0.0f, cross(b1d_, dot_b1d_).z};
+  eomega = omega - Vec3(~R * BLA::Matrix<3, 1>{omega_d_earth.x, omega_d_earth.y,
+                                               omega_d_earth.z});
+}
+
+void GeometricController::update_alpha(const Vec3 &omega) {
+  const uint32_t now = micros();
+  const uint32_t dt_us = now - last_alpha_us;
+  if (dt_us == 0) {
+    return;
+  }
+  // first call, or loiter was not running: last_omega is stale
+  if (dt_us > 20000) {
+    alpha = Vec3{};
+  } else {
+    const float dt = dt_us * 1e-6f;
+    const Vec3 raw = (omega - last_omega) * (1.0f / dt);
+    alpha += (raw - alpha) * (dt / (dt + ALPHA_LPF_TAU_S));
+  }
+  last_omega = omega;
+  last_alpha_us = now;
 }
 
 /// TODO: compute angular errors from rpy command
 
-Vec3 GeometricController::compute_b3d(const Vec3 &ad) {
+/// earth frame, z positive = lift
+Vec3 GeometricController::desired_force(const Vec3 &ad) const {
   Vec3 mge3 = GRAVITY_EARTH * M;
-  Vec3 b3d = -(-kx * ex - kv * ev - mge3 + ad * M);
+  Vec3 force = -(-kx * ex - kv * ev - mge3 + ad * M);
 
-  // TODO: gating: cannot command free fall
+  // Cannot command free fall: without lift, b3d has no up direction and the
+  // motors have no thrust left to control attitude with.
+  const float min_lift = MIN_LIFT_RATIO * mge3.z;
+  if (force.z < min_lift) {
+    force.z = min_lift;
+  }
+  return force;
+}
 
-  b3d = normalize(b3d);
+Vec3 GeometricController::compute_b3d(const Vec3 &ad) {
+  Vec3 b3d = normalize(desired_force(ad));
 
   // gating: does not allow tilting away too much from z (max 45 degrees)
   if (b3d.z < 0.707) {
@@ -88,12 +119,19 @@ SetPoint PilotController::setpoint_from_cmd(const LoiterCmd &cmd,
     has_ref = true;
   }
   if (fabsf(cmd.yaw_rate) > 1.0f) { // deg/s
-    const float dyaw = DT * cmd.yaw_rate * RAD_PER_DEG;
-    const Quaternion dq = eulerToQuaternion(EulerAngle{dyaw, 0.0f, 0.0f});
-    ref_heading = normalize(Vec3(dq * ref_heading * dq.T()));
+    const float yaw_rate = cmd.yaw_rate * RAD_PER_DEG;
+    const float dyaw = DT * yaw_rate;
+    // stop the reference if the nose can't keep up, so it never laps the drone
+    const Vec3 nose = ry * Vec3{1.0f, 0.0f, 0.0f} * ry.T();
+    const float lead =
+        atan2f(cross(nose, ref_heading).z, dot(nose, ref_heading));
+    if (fabsf(lead) < MAX_YAW_LEAD_RAD || lead * dyaw < 0.0f) {
+      const Quaternion dq = eulerToQuaternion(EulerAngle{dyaw, 0.0f, 0.0f});
+      ref_heading = normalize(Vec3(dq * ref_heading * dq.T()));
+    }
+    sp.dot_b1d = cross(Vec3{0.0f, 0.0f, yaw_rate}, ref_heading);
   }
   sp.b1d = ref_heading;
-  // TODO: compute dot_b1d from cmd.yaw_rate
 
   // Altitude reference is always held and only the vz stick moves it, so it
   // stays continuous when the xy lock engages or releases.
