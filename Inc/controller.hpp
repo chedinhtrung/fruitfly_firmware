@@ -91,7 +91,7 @@ private:
   bool has_ref = false; // ref_heading and ref_pos.z initialised
   uint32_t last_ts = micros();
 
-  static constexpr uint32_t PERIOD_US = 2000;
+  static constexpr uint32_t PERIOD_US = 4000;
   static constexpr float DT = 1e-6f*PERIOD_US;
   static constexpr float MAX_YAW_LEAD_RAD = 0.8f; // ref_heading ahead of nose
   static constexpr float VZ_DEADBAND = 0.2f;  // m/s
