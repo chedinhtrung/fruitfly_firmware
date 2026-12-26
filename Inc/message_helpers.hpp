@@ -295,7 +295,9 @@ inline size_t build_msg_frame(const PayloadType &payload,
   if (capacity < len_payload + 4) {
     return 0; // doesn't fit, do nothing
   }
-
+  if (out == nullptr) {
+    return 0; // nullptr check just in case
+  }
   out[0] = RPI_MESSAGE_MAGIC;
   out[1] = static_cast<uint8_t>(msgtype);
   out[2] = static_cast<uint8_t>(len_payload);

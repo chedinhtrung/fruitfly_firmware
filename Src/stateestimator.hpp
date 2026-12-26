@@ -42,6 +42,8 @@ private:
   bool pred_rewind_pending = false;
 
 public:
+  uint32_t get_pred_last_ts(){return pred_last_ts;}
+
   explicit StateEstimator(ESKF &eskf_, const Stream<ImuData, 256> &imu_stream_,
                           const Stream<MTF02Data, 16> &flow_stream_)
       : eskf(eskf_), imu_stream(imu_stream_), flow_stream(flow_stream_) {}

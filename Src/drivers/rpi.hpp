@@ -8,6 +8,7 @@
 #include "main.h"
 #include "message_helpers.hpp"
 #include "stream.hpp"
+#include "ring_buf.hpp"
 
 struct RPiHw {
   UART_HandleTypeDef *huart;
@@ -18,7 +19,7 @@ static constexpr uint8_t NUM_TYPES = 7;
 struct TxSchedule {
   uint32_t period_ms;
   uint32_t last_tx_ms = 0;
-  uint32_t seq;
+  uint32_t seq; // some schedules uses streams, which needs sequence numbers
 };
 
 class RPi {
@@ -30,43 +31,59 @@ public:
   void handle_tx_int();
 
   template <typename DataT, uint32_t N>
+
+  // pop some data from a stream, construct a message and write it onto UART
+  // this is for raw IMU for VIO
   void write(const Stream<DataT, N> &stream, RPiMessageType msgtype) {
-    bool can_publish = msg_due(msgtype) && !busy;
+    bool can_publish = msg_due(msgtype);
+
     if (!can_publish)
       return;
-    const auto idx = static_cast<size_t>(msgtype);
+
+    const size_t idx = static_cast<size_t>(msgtype);
     auto &schedule = msg_schedule[idx];
     if (schedule.seq < stream.oldest()) {
       schedule.seq = stream.oldest();
     }
-    if (stream.valid(schedule.seq)) {
-      constexpr size_t bufsize = sizeof(tx_buf);
-      size_t capacity = bufsize - buf_idx;
+
+    // dump as much from the stream as possible
+    while (stream.valid(schedule.seq)) {
+      uint8_t* slot = nullptr;
+      size_t capacity = out_buf.getWriteSlot(slot);
       auto payload = pack(stream.at(schedule.seq));
+      
       size_t written =
-          build_msg_frame(payload, msgtype, tx_buf + buf_idx, capacity);
-      buf_idx += written;
+          build_msg_frame(payload, msgtype, slot, capacity);
+      size_t& buf_head = out_buf.getWritingBufHead(); 
+      buf_head += written;
+
       if (written) {
         schedule.seq += 1;
         schedule.last_tx_ms = HAL_GetTick();
+      } else {
+        break;
       }
     }
   };
 
   /// CAUTION! This does NOT pack data, pack first then pass to it!
+  /// Otherwise it will just wrap the PayloadType data and dump it on the wire
   template <typename PayloadType>
   void write(const PayloadType &data, RPiMessageType msgtype) {
-    bool can_publish = msg_due(msgtype) && !busy;
+    bool can_publish = msg_due(msgtype);
     if (!can_publish)
       return;
-    constexpr size_t bufsize = sizeof(tx_buf);
-    size_t capacity = bufsize - buf_idx;
-    size_t written = build_msg_frame(data, msgtype, tx_buf + buf_idx, capacity);
+
+    uint8_t* slot = nullptr;
+    size_t capacity = out_buf.getWriteSlot(slot);
+    size_t written = build_msg_frame(data, msgtype, slot, capacity);
+    size_t& buf_head = out_buf.getWritingBufHead(); 
+    buf_head += written;
+
     if (written) {
       const auto idx = static_cast<size_t>(msgtype);
       auto &schedule = msg_schedule[idx];
       schedule.last_tx_ms = HAL_GetTick();
-      buf_idx += written;
     }
   };
 
@@ -75,6 +92,7 @@ public:
   /// call from HAL_UART_ErrorCallback. Safe on any uart error: only acts if
   /// the TX transfer was actually stopped (rx errors leave it untouched)
   void handle_tx_error();
+  bool handle_timesync_req();
 
 private:
   volatile bool busy = false;
@@ -89,8 +107,8 @@ private:
       {0},    // 0x06 = RAW_IMU as fast as it is produced
   }};
 
-  uint8_t tx_buf[256];
-  size_t buf_idx = 0;
+  PingPongBuf<256> out_buf;
+  PingPongBuf<256> in_buf;
 
   RPiHw hw_;
 };

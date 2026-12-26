@@ -202,12 +202,12 @@ void app(void) {
 
   /// logging
   logging:
-    pi.write(imu_stream, RPiMessageType::RAW_IMU);
     if (pi.msg_due(RPiMessageType::ESKF_STATE)) {
       ESKFStatePayload payload =
-          pack(eskf.nominal, eskf.last_imu_timestamp, eskf.h_terrain);
+          pack(stateestimator.latest_state, stateestimator.get_pred_last_ts(), eskf.h_terrain);
       pi.write(payload, RPiMessageType::ESKF_STATE);
     }
+    pi.write(imu_stream, RPiMessageType::RAW_IMU);
 
     pi.transmit();
   }
