@@ -35,6 +35,8 @@ public:
   } // caller checks valid()
 };
 
+/// copies data from a device with a read() method 
+/// to a stream buffer
 template <typename DeviceT, typename DataT, uint32_t N>
 void copy_to_stream(DeviceT &device, Stream<DataT, N> &stream) {
   // time budgeting

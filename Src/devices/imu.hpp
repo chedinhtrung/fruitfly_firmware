@@ -5,6 +5,7 @@
 #include "fc_math.hpp"
 #include "shared_types.hpp"
 #include "masterclock.h"
+#include "stream.hpp"
 #include <stdint.h>
 
 #define IMU_SAMPLE_RATE 1100 //Hz
@@ -43,6 +44,52 @@ public:
   void refresh(){driver_.empty_buf();}
   ImuData latest;
   bool data_valid = false;
+};
+
+/// average `count` imu samples starting at seq number `first`.
+/// false if any of them is not in the stream (not arrived yet / overwritten)
+template <uint32_t N>
+bool average(const Stream<ImuData, N> &s, uint32_t first, uint32_t count,
+             ImuData &out) {
+  if (count == 0 || !s.valid(first) || !s.valid(first + count - 1)) {
+    return false;
+  }
+  const uint32_t t0 = s.at(first).timestamp;
+  Vec3 accel{}, gyro{};
+  uint32_t dt_sum = 0; // relative to t0, so it can't overflow
+  for (uint32_t i = 0; i < count; ++i) {
+    const ImuData &d = s.at(first + i);
+    accel += d.accel;
+    gyro += d.gyro;
+    dt_sum += d.timestamp - t0;
+  }
+  const float k = 1.0f / count;
+  out = ImuData{accel * k, gyro * k, t0 + dt_sum / count};
+  return true;
+}
+
+/// A downsampler downsamples the input stream by 
+/// averaging every WINDOW samples 
+template <uint32_t WINDOW, uint32_t NOut> class ImuDownsampler {
+
+private:
+  uint32_t seq = 0; // first input sample of the next window
+  Stream<ImuData, NOut> out_;
+
+public:
+  /// consume all complete windows; leftover samples wait for the next call
+  template <uint32_t NIn> void update(const Stream<ImuData, NIn> &in) {
+    if (seq < in.oldest()) {
+      seq = in.oldest(); 
+    }
+    ImuData avg;
+    while (average(in, seq, WINDOW, avg)) {
+      out_.push(avg);
+      seq += WINDOW; // jump a whole window, not 1
+    }
+  }
+
+  const Stream<ImuData, NOut> &stream() const { return out_; }
 };
 
 #endif

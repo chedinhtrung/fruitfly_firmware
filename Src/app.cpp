@@ -39,6 +39,7 @@ extern RPiHw pi_hw;
 
 // static: holds ~8 KB of sample buffers, keep it off the stack
 static Stream<ImuData, 256> imu_stream;
+static ImuDownsampler<4, 32> vio_imu; 
 static Stream<MTF02Data, 16> flow_stream;
 
 // Flight logic ported from FlightControllerNanoV2 (main.cpp / main.h).
@@ -207,8 +208,9 @@ void app(void) {
           pack(stateestimator.latest_state, stateestimator.get_pred_last_ts(), eskf.h_terrain);
       pi.write(payload, RPiMessageType::ESKF_STATE);
     }
-    pi.write(imu_stream, RPiMessageType::RAW_IMU);
-
+    vio_imu.update(imu_stream);                        
+    pi.write(vio_imu.stream(), RPiMessageType::RAW_IMU);
+    
     pi.transmit();
   }
 }

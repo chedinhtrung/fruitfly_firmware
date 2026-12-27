@@ -104,7 +104,7 @@ private:
       {100},  // 0x03 = labeled Vec3 10Hz
       {1000}, // 0x04 = string
       {0},    // 0x05 = control as fast as needed
-      {0},    // 0x06 = RAW_IMU as fast as it is produced
+      {0},    // 0x06 = IMU as fast as it is produced
   }};
 
   PingPongBuf<256> out_buf;
