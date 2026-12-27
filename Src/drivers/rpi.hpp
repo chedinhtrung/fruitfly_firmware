@@ -1,20 +1,23 @@
 #ifndef DEVICE_RPI_H
 #define DEVICE_RPI_H
+#include "masterclock.h"
+#include "shared_types.hpp"
 #include <array>
+#include <cstddef>
 #include <cstdint>
 
 #define RPI_SERIAL piSerial
 #include "config.hpp"
 #include "main.h"
 #include "message_helpers.hpp"
-#include "stream.hpp"
 #include "ring_buf.hpp"
+#include "stream.hpp"
 
 struct RPiHw {
   UART_HandleTypeDef *huart;
 };
 
-static constexpr uint8_t NUM_TYPES = 7;
+static constexpr uint8_t NUM_TYPES = 10;
 
 struct TxSchedule {
   uint32_t period_ms;
@@ -25,6 +28,7 @@ struct TxSchedule {
 class RPi {
 public:
   explicit RPi(RPiHw hw);
+  bool setup();
 
   bool msg_due(RPiMessageType type) const;
 
@@ -48,13 +52,12 @@ public:
 
     // dump as much from the stream as possible
     while (stream.valid(schedule.seq)) {
-      uint8_t* slot = nullptr;
+      uint8_t *slot = nullptr;
       size_t capacity = out_buf.getWriteSlot(slot);
       auto payload = pack(stream.at(schedule.seq));
-      
-      size_t written =
-          build_msg_frame(payload, msgtype, slot, capacity);
-      size_t& buf_head = out_buf.getWritingBufHead(); 
+
+      size_t written = build_msg_frame(payload, msgtype, slot, capacity);
+      size_t &buf_head = out_buf.getWritingBufHead();
       buf_head += written;
 
       if (written) {
@@ -74,10 +77,10 @@ public:
     if (!can_publish)
       return;
 
-    uint8_t* slot = nullptr;
+    uint8_t *slot = nullptr;
     size_t capacity = out_buf.getWriteSlot(slot);
     size_t written = build_msg_frame(data, msgtype, slot, capacity);
-    size_t& buf_head = out_buf.getWritingBufHead(); 
+    size_t &buf_head = out_buf.getWritingBufHead();
     buf_head += written;
 
     if (written) {
@@ -93,8 +96,11 @@ public:
   /// the TX transfer was actually stopped (rx errors leave it untouched)
   void handle_tx_error();
   bool handle_timesync_req();
+  void handle_uart_rx(uint16_t pos);
+  void handle_rx_error();
 
 private:
+  void parse_bytes(uint8_t *buf, size_t len);
   volatile bool busy = false;
 
   std::array<TxSchedule, NUM_TYPES> msg_schedule{{
@@ -105,10 +111,21 @@ private:
       {1000}, // 0x04 = string
       {0},    // 0x05 = control as fast as needed
       {0},    // 0x06 = IMU as fast as it is produced
+      {0},    // 0x07 = time sync
+      {0},    // 0x08 = trajectory 
+      {0},    // 0x09 = vio
   }};
 
   PingPongBuf<256> out_buf;
-  PingPongBuf<256> in_buf;
+  uint8_t in_buf[256];
+  uint16_t in_buf_pos;
+
+  // message boards that controllers / eskf / etc can read()
+  RingBuffer<SetPoint, 32> setpoint_buf;
+  RingBuffer<VioData, 64> vio_buf;
+  RingBuffer<TimeSyncPacket, 16> sync_buf;
+
+  RPiFrameParser parser;
 
   RPiHw hw_;
 };

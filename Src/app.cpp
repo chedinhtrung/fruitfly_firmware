@@ -39,7 +39,7 @@ extern RPiHw pi_hw;
 
 // static: holds ~8 KB of sample buffers, keep it off the stack
 static Stream<ImuData, 256> imu_stream;
-static ImuDownsampler<4, 32> vio_imu; 
+static ImuDownsampler<4, 32> vio_imu;
 static Stream<MTF02Data, 16> flow_stream;
 
 // Flight logic ported from FlightControllerNanoV2 (main.cpp / main.h).
@@ -51,8 +51,8 @@ static PilotController pilot_controller;
 // fallback / takeoff attitude controller
 static AttiStabilizer atti_controller;
 
-static void reset_flight_controllers() { 
-  atti_controller.reset(); 
+static void reset_flight_controllers() {
+  atti_controller.reset();
   pilot_controller.reset();
 }
 
@@ -79,6 +79,7 @@ void app(void) {
 
   static RPi pi(pi_hw);
   pi_p = &pi;
+  pi.setup();
 
   ImuData imu_data{};
   imu.refresh();
@@ -138,7 +139,7 @@ void app(void) {
     if (now - cmd_raw.timestamp > RC_TIMEOUT_US) {
       rpy_cmd.throttle = 0.0f;
     }
-    
+
     // Control acts on the current state, never on the delayed eskf.nominal.
     const NominalState &state = stateestimator.latest_state;
     // newest raw gyro sample
@@ -189,7 +190,7 @@ void app(void) {
       SetPoint sp;
       // geometric controller
       auto fM = pilot_controller.compute_forces_torques(loiter_cmd, state,
-                                                      newest_imu_sample.gyro);
+                                                        newest_imu_sample.gyro);
 
       // output to motors
       if (motors_allowed) {
@@ -203,14 +204,18 @@ void app(void) {
 
   /// logging
   logging:
+    if (pi.handle_timesync_req()) {
+      pi.transmit();
+    }
     if (pi.msg_due(RPiMessageType::ESKF_STATE)) {
       ESKFStatePayload payload =
-          pack(stateestimator.latest_state, stateestimator.get_pred_last_ts(), eskf.h_terrain);
+          pack(stateestimator.latest_state, stateestimator.get_pred_last_ts(),
+               eskf.h_terrain);
       pi.write(payload, RPiMessageType::ESKF_STATE);
     }
-    vio_imu.update(imu_stream);                        
+    vio_imu.update(imu_stream);
     pi.write(vio_imu.stream(), RPiMessageType::RAW_IMU);
-    
+
     pi.transmit();
   }
 }

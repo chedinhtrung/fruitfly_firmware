@@ -48,14 +48,11 @@ struct ImuData {
   uint32_t timestamp;
 };
 
-enum class RPiMessageType : uint8_t {
-  ESKF_STATE = 0x01,
-  LABELED_SCALAR = 0x02,
-  LABELED_VEC3 = 0x03,
-  STRING = 0x04,
-  COMMAND = 0x05,
-  RAW_IMU = 0x06
+struct SetPoint {
+  Vec3 xd, vd, ad, b1d, dot_b1d;
+  uint32_t timestamp;
 };
+
 #else
 
 #include "eskf.hpp"
@@ -65,17 +62,24 @@ enum class RPiMessageType : uint8_t {
 
 #include <math.h>
 
+enum class RPiMessageType : uint8_t {
+  UNKNOWN = 0x00,
+  ESKF_STATE = 0x01,
+  LABELED_SCALAR = 0x02,
+  LABELED_VEC3 = 0x03,
+  STRING = 0x04,
+  COMMAND = 0x05,
+  RAW_IMU = 0x06,
+  TIMESYNC = 0x07,   // PTP-style time sync package
+  TRAJECTORY = 0x08, // trajectory message from the computer
+  VIO = 0x09         // VIO estimate from the computer
+};
+
 // both must use the same message headers
 static_assert(sizeof(Vec3i16) == 6, "Vec3i16 wire layout changed");
-static_assert(static_cast<uint8_t>(RPiMessageType::ESKF_STATE) == 0x01 &&
-                  static_cast<uint8_t>(RPiMessageType::LABELED_SCALAR) == 0x02 &&
-                  static_cast<uint8_t>(RPiMessageType::LABELED_VEC3) == 0x03 &&
-                  static_cast<uint8_t>(RPiMessageType::STRING) == 0x04 &&
-                  static_cast<uint8_t>(RPiMessageType::COMMAND) == 0x05 &&
-                  static_cast<uint8_t>(RPiMessageType::RAW_IMU) == 0x06,
-              "RPiMessageType values changed");
 
 constexpr uint8_t ESKF_STATE_PAYLOAD_VERSION = 1;
+
 constexpr uint8_t RPI_MESSAGE_MAGIC = 0xAA;
 constexpr uint8_t RPI_MAX_PAYLOAD_LEN = 255;
 constexpr uint8_t RPI_MAX_LABEL_LEN = 32;
@@ -116,8 +120,7 @@ struct __attribute__((packed)) IMUPayload {
 static_assert(sizeof(ESKFStatePayload) == 46,
               "ESKFStatePayload must stay tightly packed");
 
-static_assert(sizeof(IMUPayload) == 16,
-              "IMUPayload must stay tightly packed");
+static_assert(sizeof(IMUPayload) == 16, "IMUPayload must stay tightly packed");
 
 struct __attribute__((packed)) LabelledVec3Payload {
   int16_t x_mm = 0;
@@ -128,6 +131,15 @@ struct __attribute__((packed)) LabelledVec3Payload {
 
 static_assert(sizeof(LabelledVec3Payload) == 38,
               "LabelledVec3Payload must stay tightly packed");
+
+struct __attribute__((packed)) TrajectoryPayload {
+  Vec3 xd;
+  Vec3i16 vd, ad, b1d, dot_b1d;
+  uint32_t timestamp;
+};
+
+static_assert(sizeof(TrajectoryPayload) == 40,
+              "TrajectoryPayload must stay tightly packed");
 
 // Quantization / dequantization to save bandwidth
 inline int16_t quantize_to_int16_t(float value, float scale,
@@ -154,11 +166,8 @@ inline float dequantize_int16_t(int16_t value, float scale) {
 }
 
 inline Vec3 dequantize_int16_t(Vec3i16 v, float scale) {
-  return Vec3{
-    dequantize_int16_t(v.x, scale),
-    dequantize_int16_t(v.y, scale),
-    dequantize_int16_t(v.z, scale)
-  };
+  return Vec3{dequantize_int16_t(v.x, scale), dequantize_int16_t(v.y, scale),
+              dequantize_int16_t(v.z, scale)};
 }
 
 // pack and unpack for each message type
@@ -255,6 +264,7 @@ inline const char *unpack_label(const LabelledVec3Payload &payload) {
 
 // pack and unpack IMU
 inline IMUPayload pack(const ImuData &imudata) {
+  // WARNING: must be the same as the IMU driver setting!
   constexpr float lsb_per_dsp = 131.0f;
   constexpr float lsb_per_g = 8192.0f;
   IMUPayload payload;
@@ -266,12 +276,37 @@ inline IMUPayload pack(const ImuData &imudata) {
 
 inline ImuData unpack(const IMUPayload &payload) {
   ImuData data;
+  // WARNING: must be the same as the IMU driver setting!
   constexpr float lsb_per_dsp = 131.0f;
   constexpr float lsb_per_g = 8192.0f;
   data.accel = dequantize_int16_t(payload.accel, lsb_per_g);
   data.gyro = dequantize_int16_t(payload.gyro, lsb_per_dsp * DEG_PER_RAD);
   data.timestamp = payload.timestamp;
   return data;
+}
+
+inline TrajectoryPayload pack(const SetPoint &sp) {
+  TrajectoryPayload out;
+  out.timestamp = sp.timestamp;
+  out.xd = sp.xd;
+  out.vd = quantize_to_int16_t(sp.vd, 1000);
+  out.ad = quantize_to_int16_t(sp.ad, 1000);
+  out.b1d = quantize_to_int16_t(sp.b1d, 1000);
+  out.dot_b1d = quantize_to_int16_t(sp.dot_b1d, 1000);
+
+  return out;
+}
+
+inline SetPoint unpack(const TrajectoryPayload &pl) {
+  SetPoint out;
+  out.timestamp = pl.timestamp;
+  out.xd = pl.xd;
+  out.vd = dequantize_int16_t(pl.vd, 1000);
+  out.ad = dequantize_int16_t(pl.ad, 1000);
+  out.b1d = dequantize_int16_t(pl.b1d, 1000);
+  out.dot_b1d = dequantize_int16_t(pl.dot_b1d, 1000);
+
+  return out;
 }
 
 inline uint8_t compute_checksum(const uint8_t *bytes, size_t len) {
@@ -316,26 +351,30 @@ struct RPiFrameParser {
   };
 
   State state = State::WAIT_MAGIC;
-  RPiMessageType type = RPiMessageType::ESKF_STATE;
+  RPiMessageType type = RPiMessageType::UNKNOWN;
   uint8_t len = 0;
   uint8_t payload[RPI_MAX_PAYLOAD_LEN] = {0};
   uint8_t payload_idx = 0;
   uint8_t checksum_accum = 0;
+  bool msg_rdy = false;
 
   inline void reset() {
     state = State::WAIT_MAGIC;
     len = 0;
     payload_idx = 0;
     checksum_accum = 0;
+    msg_rdy = false;
   }
 
-  inline bool parse_byte(uint8_t byte_in) {
+  /// parse a byte, returns true if a new complete msg is available
+  inline bool write(uint8_t byte_in) {
     switch (state) {
     case State::WAIT_MAGIC:
       if (byte_in == RPI_MESSAGE_MAGIC) {
         checksum_accum = byte_in;
         payload_idx = 0;
         len = 0;
+        msg_rdy = false;
         state = State::READ_TYPE;
       }
       return false;
@@ -377,6 +416,7 @@ struct RPiFrameParser {
       state = State::WAIT_MAGIC;
       payload_idx = 0;
       checksum_accum = 0;
+      msg_rdy = checksum_ok;
       return checksum_ok;
     }
     }
@@ -385,15 +425,15 @@ struct RPiFrameParser {
     return false;
   }
 
-  template <typename PayloadT>
-  inline bool unpack_payload(PayloadT &payload_out) const {
-    if (len != sizeof(PayloadT)) {
+  template <typename PayloadT> bool read(PayloadT &out) {
+    if (!msg_rdy || len != sizeof(PayloadT))
       return false;
-    }
-
-    memcpy(&payload_out, payload, sizeof(PayloadT));
+    memcpy(&out, payload, sizeof(out));
+    msg_rdy = false;
     return true;
   }
+
+  inline RPiMessageType msg_type() { return type; }
 };
 
 #endif

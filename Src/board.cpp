@@ -63,6 +63,9 @@ extern "C" void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t S
   }
 
   /// called when RPi received goes idle / buffer (half) full
+  if (pi_p && huart == &huart5){
+    pi_p->handle_uart_rx(Size);
+  }
   
 }
 
@@ -80,7 +83,7 @@ extern "C" void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart) {
 
   if (pi_p && huart == &huart5) {
     pi_p->handle_tx_error(); // no-op unless TX was stopped
-    // TODO: rx recovery (check RxState) once RPi receives
+    pi_p->handle_rx_error();
   }
 }
 

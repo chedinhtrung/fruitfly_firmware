@@ -123,13 +123,13 @@ struct RPICommand
 {
 };
 
-enum class RPiMessageType : uint8_t {
-  ESKF_STATE = 0x01,
-  LABELED_SCALAR = 0x02,
-  LABELED_VEC3 = 0x03,
-  STRING = 0x04,
-  COMMAND = 0x05,
-  RAW_IMU = 0x06
+struct SetPoint {
+  Vec3 xd, vd, ad, b1d, dot_b1d;
+  uint32_t timestamp;
+};
+
+struct VioData { // VIO estimate from computer
+
 };
 
 struct MotorThrust {

@@ -22,8 +22,8 @@ BLA::Matrix<4, 1, float> GeometricController::compute_forces_torques(
   Vec3 Re3(R.Submatrix<3, 1>(0, 2));
 
   float f = dot(desired_force(ad), Re3);
-  
-  // introduced kalpha: angle rate damper 
+
+  // introduced kalpha: angle rate damper
   Vec3 M = -kr * er - komega * eomega - kalpha * alpha +
            cross(omega, (J * omega)); // no Omega_d term for now
   M.z = constrain(M.z, -MAX_YAW_TORQUE, MAX_YAW_TORQUE);
@@ -43,8 +43,7 @@ void GeometricController::compute_linear_errors(const SetPoint &sp,
 /// desired heading, state and current angular rate
 void GeometricController::compute_angular_errors(
     const Vec3 &ex_, const Vec3 &ev_, const Vec3 &b1d_, const Vec3 &dot_b1d_,
-    const Vec3 &ad_,
-    const NominalState &state, const Vec3 &omega) {
+    const Vec3 &ad_, const NominalState &state, const Vec3 &omega) {
   BLA::Matrix<3, 3> R = quatToRotMat(state.q); // body -> earth
   Vec3 b3d = compute_b3d(ad_);
   Vec3 b2d = normalize(cross(b3d, b1d_));
@@ -142,8 +141,8 @@ SetPoint PilotController::setpoint_from_cmd(const LoiterCmd &cmd,
     vz = cmd.v_heading.z - copysignf(VZ_DEADBAND, cmd.v_heading.z);
     ref_pos.z += vz * DT;
   }
-  ref_pos.z = constrain(ref_pos.z, state.p.z - MAX_Z_LEAD_M,
-                        state.p.z + MAX_Z_LEAD_M);
+  ref_pos.z =
+      constrain(ref_pos.z, state.p.z - MAX_Z_LEAD_M, state.p.z + MAX_Z_LEAD_M);
 
   // TODO: compute ad if needed
   sp.ad = Vec3{0.0f, 0.0f, 0.0f};
@@ -167,14 +166,21 @@ SetPoint PilotController::setpoint_from_cmd(const LoiterCmd &cmd,
   return sp;
 }
 
-BLA::Matrix<4, 1>
-PilotController::compute_forces_torques(const LoiterCmd &cmd,
-                                        const NominalState &state, const Vec3 &gyro) {
-  if (micros() - last_ts < PERIOD_US){
+BLA::Matrix<4, 1> PilotController::compute_forces_torques(
+    const LoiterCmd &cmd, const NominalState &state, const Vec3 &gyro) {
+  if (micros() - last_ts < PERIOD_US) {
     return last_fM;
   }
   last_ts = micros();
   SetPoint sp = setpoint_from_cmd(cmd, state);
+  last_fM = geo_ctrl.compute_forces_torques(sp, state, gyro);
+  return last_fM;
+}
+
+BLA::Matrix<4, 1> AutoPilotController::compute_forces_torques(
+  const SetPoint &sp, const NominalState &state, const Vec3 &gyro) {
+  
+  // TODO: lock position when no new trajectory point is received for too long
   last_fM = geo_ctrl.compute_forces_torques(sp, state, gyro);
   return last_fM;
 }
