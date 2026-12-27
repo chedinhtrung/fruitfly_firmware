@@ -34,10 +34,9 @@ public:
 
   void handle_tx_int();
 
-  template <typename DataT, uint32_t N>
-
   // pop some data from a stream, construct a message and write it onto UART
   // this is for raw IMU for VIO
+  template <typename DataT, uint32_t N>
   void write(const Stream<DataT, N> &stream, RPiMessageType msgtype) {
     bool can_publish = msg_due(msgtype);
 

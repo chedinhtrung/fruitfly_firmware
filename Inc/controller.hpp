@@ -15,11 +15,6 @@ This is a declaration of what each controller is only
 
 */
 
-struct SetPoint {
-  Vec3 xd, vd, ad, b1d, dot_b1d;
-  uint32_t timestamp;
-};
-
 /// geometric controller according to LeLeMc2010_quadrotor.pdf
 class GeometricController {
 public:
@@ -117,4 +112,17 @@ public:
   }
 };
 
-class AutoPilotController {};
+class AutoPilotController {
+  private:
+    bool in_poslock = false;
+    GeometricController geo_ctrl;
+    BLA::Matrix<4, 1> last_fM = {0,0,0,0};
+    
+  public:
+  void reset() {
+    in_poslock = false;
+  }
+  
+  BLA::Matrix<4, 1> compute_forces_torques(const SetPoint &sp,
+                                           const NominalState &state, const Vec3 &gyro);
+};
