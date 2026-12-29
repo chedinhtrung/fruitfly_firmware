@@ -156,11 +156,12 @@ void app(void) {
     const bool manual_throttle = statemachine.is_manual_throttle();
 
     /// reset flight controller when disarmed
-    /// lock position on gnd
+    /// restart the eskf too, so odometry starts at each arming
     if (flightstate == DISARMED) {
-      // modifies the delayed eskf state: latest_state must rebuild from it
       motor_device.write(0.0f, 0.0f, 0.0f, 0.0f);
-      eskf.reset_zero_vxy(0.01f);
+      eskf.setup(newest_imu_sample.accel);
+      eskf.h_terrain = 0.0f;
+      // modifies the delayed eskf state: latest_state must rebuild from it
       stateestimator.request_rewind();
       reset_flight_controllers();
       goto logging;
@@ -185,6 +186,7 @@ void app(void) {
 
     // geometric control mode
     else {
+      atti_controller.reset();
       // trajectory generator converts pilot command into set point
       // handles velocity versus position lock
       SetPoint sp;
