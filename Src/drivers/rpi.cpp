@@ -84,6 +84,7 @@ void RPi::parse_bytes(uint8_t *buf, size_t len) {
 }
 
 void RPi::handle_uart_rx(uint16_t pos) {
+  pos %= sizeof in_buf; 
   if (pos == in_buf_pos)
     return;
   if (pos > in_buf_pos) {

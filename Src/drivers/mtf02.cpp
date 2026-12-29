@@ -108,6 +108,7 @@ void MTF02::reset_parser() {
 
 /// callback for UART1 DMA 
 void MTF02::handle_uart_dma_int(uint16_t pos) {
+  pos %= sizeof rx_circ_; 
   if (pos == last_)
     return;
   if (pos > last_) {

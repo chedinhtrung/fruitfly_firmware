@@ -135,6 +135,7 @@ bool PPMReceiver::read(PPMCommand &cmd) {
 }
 
 void PPMReceiver::handle_uart_dma_int(uint16_t pos) {
+  pos %= sizeof(rx_circ_); 
   if (pos == last_)
     return;
   if (pos > last_) {
