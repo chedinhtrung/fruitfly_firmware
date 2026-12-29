@@ -44,13 +44,14 @@ bool ICM42688::config() {
   ok &= modify_register(PWR_MGMT0, 0x3F, 0b00001111);
   HAL_Delay(1); // datasheet requires 200us of no reading and writing
 
-  // gyro config
-  ok &= modify_register(GYRO_CFG0, 0xEF, 0b01100110);
-  lsb_per_dps = 131.0f;
+  // gyro config: +-1000 dps, 1 kHz
+  // WARNING: change the scale in message_helpers (firmware AND Pi) together with this
+  ok &= modify_register(GYRO_CFG0, 0xEF, 0b00100110);
+  lsb_per_dps = 32.8f;
 
-  // accel config
-  ok &= modify_register(ACCEL_CFG0, 0xEF, 0b01000110);
-  lsb_per_g = 8192.0f;
+  // accel config: +-16 g, 1 kHz
+  ok &= modify_register(ACCEL_CFG0, 0xEF, 0b00000110);
+  lsb_per_g = 2048.0f;
 
   // gyro DLPF order config
   ok &= modify_register(GYRO_CFG1, 0b11101100, 0b10000100);

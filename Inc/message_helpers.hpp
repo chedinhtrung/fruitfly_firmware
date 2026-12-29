@@ -271,8 +271,8 @@ inline const char *unpack_label(const LabelledVec3Payload &payload) {
 // pack and unpack IMU
 inline IMUPayload pack(const ImuData &imudata) {
   // WARNING: must be the same as the IMU driver setting!
-  constexpr float lsb_per_dsp = 131.0f;
-  constexpr float lsb_per_g = 8192.0f;
+  constexpr float lsb_per_dsp = 32.8f;
+  constexpr float lsb_per_g = 2048.0f;
   IMUPayload payload;
   payload.accel = quantize_to_int16_t(imudata.accel, lsb_per_g);
   payload.gyro = quantize_to_int16_t(imudata.gyro, lsb_per_dsp * DEG_PER_RAD);
@@ -283,8 +283,8 @@ inline IMUPayload pack(const ImuData &imudata) {
 inline ImuData unpack(const IMUPayload &payload) {
   ImuData data;
   // WARNING: must be the same as the IMU driver setting!
-  constexpr float lsb_per_dsp = 131.0f;
-  constexpr float lsb_per_g = 8192.0f;
+  constexpr float lsb_per_dsp = 32.8f;
+  constexpr float lsb_per_g = 2048.0f;
   data.accel = dequantize_int16_t(payload.accel, lsb_per_g);
   data.gyro = dequantize_int16_t(payload.gyro, lsb_per_dsp * DEG_PER_RAD);
   data.timestamp = payload.timestamp;
