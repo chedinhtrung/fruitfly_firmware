@@ -53,6 +53,12 @@ struct SetPoint {
   uint32_t timestamp;
 };
 
+struct TimeSyncPacket{
+  uint32_t host_t_send; 
+  uint32_t client_t_recv; 
+  uint32_t client_t_send;
+};
+
 #else
 
 #include "eskf.hpp"

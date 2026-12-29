@@ -104,7 +104,9 @@ void RPi::handle_rx_error() {
   setup();
 }
 
-// WIP
+/// write a response to the time sync request
+/// to the write buf, stamped client_t_send at right now 
+/// which means we only allow response if we can send immediately
 bool RPi::handle_timesync_req() {
   // only answer when the reply can leave right away, or client_t_send is wrong
   if (busy || out_buf.getWritingBufHead() != 0) return false;

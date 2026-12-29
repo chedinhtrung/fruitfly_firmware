@@ -122,7 +122,7 @@ private:
   // message boards that controllers / eskf / etc can read()
   RingBuffer<SetPoint, 32> setpoint_buf;
   RingBuffer<VioData, 64> vio_buf;
-  RingBuffer<TimeSyncPacket, 16> sync_buf;
+  RingBuffer<TimeSyncPacket, 8> sync_buf;
 
   RPiFrameParser parser;
 
