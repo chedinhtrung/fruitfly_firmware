@@ -24,7 +24,7 @@ private:
   static constexpr int IMU_MAP_Z_SIGN = -1;
   
   Vec3 gyro_bias = {0, 0, 0};
-  Vec3 accel_bias = {0, 0, 0.03};
+  Vec3 accel_bias = {0, 0, -0.035};
 
   ImuDriver &driver_;
   uint32_t last_read = 0;
